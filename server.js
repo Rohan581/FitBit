@@ -45,6 +45,16 @@ app.get('/api/version', (req, res) => {
   res.json({ sha: BUILD_SHA, builtAt: BUILD_TIME, startedAt: SERVER_STARTED_AT });
 });
 
+// MCP connector: OAuth discovery/authorize/token and the /mcp endpoint itself.
+// Mounted above requireAuth on purpose — these carry a bearer token or the
+// password form, not the app's session cookie, and authenticate themselves.
+try {
+  app.use(require('./routes/oauth'));
+  app.use(require('./routes/mcp'));
+} catch (err) {
+  console.error(`[ROUTE FAILED] MCP connector: ${err.message}`);
+}
+
 // Login. With APP_PASSWORD set, every /api route below needs a session cookie.
 mountAuth(app);
 app.use(requireAuth);
