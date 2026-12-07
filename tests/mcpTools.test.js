@@ -154,6 +154,41 @@ test('money tables are readable now that they are in scope', () => {
   assert.strictEqual(out.rows[0].s, 8430);
 });
 
+test('a table added by a later migration is readable without a code change', () => {
+  // This is the bug the denylist replaced: tdee_history, rest_days and
+  // workout_cardio are created by migrations and were invisible because the
+  // hand-written allowlist never mentioned them.
+  const db = freshDb();
+  db.exec('CREATE TABLE tdee_history (id INTEGER PRIMARY KEY, date TEXT, observed_tdee REAL)');
+  db.exec("INSERT INTO tdee_history (date, observed_tdee) VALUES ('2026-12-04', 3120)");
+  const out = t.query(db, { sql: 'SELECT observed_tdee FROM tdee_history' });
+  assert.ok(!out.error, out.error);
+  assert.strictEqual(out.rows[0].observed_tdee, 3120);
+  assert.ok(t.listTables(db).some((r) => r.table === 'tdee_history'));
+});
+
+test('a future table whose name suggests secrets is blocked by the pattern', () => {
+  const db = freshDb();
+  for (const name of ['api_keys', 'gmail_tokens', 'user_credentials', 'app_secrets', 'sessions']) {
+    db.exec(`CREATE TABLE ${name} (id INTEGER PRIMARY KEY, v TEXT)`);
+    assert.ok(t.isBlocked(name), `${name} should be blocked by the name pattern`);
+    assert.ok(t.query(db, { sql: `SELECT * FROM ${name}` }).error, `${name} should not be queryable`);
+    assert.ok(!t.listTables(db).some((r) => r.table === name), `${name} should not be listed`);
+  }
+});
+
+test("SQLite's own bookkeeping tables are not presented as app data", () => {
+  const db = freshDb();
+  // food_logs has an INTEGER PRIMARY KEY, so sqlite_sequence exists.
+  assert.ok(!t.listTables(db).some((r) => /^sqlite_/.test(r.table)));
+  assert.ok(t.describeTable(db, { table: 'sqlite_sequence' }).error);
+});
+
+test('describe_table rejects a table that does not exist', () => {
+  const db = freshDb();
+  assert.ok(t.describeTable(db, { table: 'not_a_real_table' }).error);
+});
+
 test('schema introspection is blocked so credential table names stay private', () => {
   const db = freshDb();
   assert.ok(t.query(db, { sql: 'SELECT name FROM sqlite_master' }).error);
