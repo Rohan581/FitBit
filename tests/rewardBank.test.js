@@ -67,28 +67,45 @@ function seedWeekActivity(weekStart, daysWithFood, gymSessions) {
 
 describe('Reward Bank Reconciliation', () => {
   it('reconciles exactly one missing credit from four seeded weeks', () => {
+    // reconcileMissingCredits only looks back 8 completed weeks from today, so
+    // these have to be positioned relative to now. Hardcoded dates made this
+    // test pass when it was written and fail silently once real time moved
+    // past the window.
+    const { todayIST, getMondayIST } = require('../dateUtils');
+    const currentMonday = getMondayIST(todayIST());
+    const weeksAgo = (n) => {
+      const d = new Date(currentMonday + 'T12:00:00Z');
+      d.setUTCDate(d.getUTCDate() - n * 7);
+      return d.toISOString().split('T')[0];
+    };
+    const sundayOf = (weekStart) => {
+      const d = new Date(weekStart + 'T12:00:00Z');
+      d.setUTCDate(d.getUTCDate() + 6);
+      return d.toISOString().split('T')[0];
+    };
+
     // Week 1: over threshold WITH a credit already (should be skipped)
-    const week1 = '2026-09-07';
+    const week1 = weeksAgo(4);
     seedWeekActivity(week1, 7, 4);
     db.prepare(
       "INSERT INTO reward_bank_ledger (date, delta, kind, description, week_start) VALUES (?, ?, ?, ?, ?)"
-    ).run('2026-09-13', 2000, 'weekly_credit', 'Weekly reward — threshold met', week1);
+    ).run(sundayOf(week1), 2000, 'weekly_credit', 'Weekly reward — threshold met', week1);
     db.prepare('UPDATE reward_bank SET balance = balance + 2000 WHERE id = 1').run();
 
     // Week 2: over threshold WITHOUT a credit (should be credited by reconciliation)
-    const week2 = '2026-09-14';
+    const week2 = weeksAgo(3);
     seedWeekActivity(week2, 7, 4);
 
     // Week 3: under threshold WITHOUT a credit (should NOT be credited)
-    const week3 = '2026-09-21';
+    const week3 = weeksAgo(2);
     seedWeekActivity(week3, 2, 0);
 
     // Week 4: over threshold with a backfilled credit already present (should be skipped)
-    const week4 = '2026-09-28';
+    const week4 = weeksAgo(1);
     seedWeekActivity(week4, 7, 4);
     db.prepare(
       "INSERT INTO reward_bank_ledger (date, delta, kind, description, week_start) VALUES (?, ?, ?, ?, ?)"
-    ).run('2026-10-04', 2000, 'weekly_credit', 'Weekly reward — backfill', week4);
+    ).run(sundayOf(week4), 2000, 'weekly_credit', 'Weekly reward — backfill', week4);
     db.prepare('UPDATE reward_bank SET balance = balance + 2000 WHERE id = 1').run();
 
     const balanceBefore = db.prepare('SELECT balance FROM reward_bank WHERE id = 1').get().balance;
@@ -122,7 +139,10 @@ describe('Reward Bank Reconciliation', () => {
   });
 
   it('weekly_summary.total_points is populated after computeWeekPoints', () => {
-    const weekStart = '2026-09-07';
+    // Seeds its own week rather than relying on the test above, which now
+    // positions its weeks relative to today.
+    const weekStart = '2026-02-02'; // a Monday, deliberately outside any other test's range
+    seedWeekActivity(weekStart, 7, 4);
     const total = computeWeekPoints(db, weekStart);
     const stored = db.prepare('SELECT total_points FROM weekly_summary WHERE week_start = ?').get(weekStart);
     assert.ok(stored, 'weekly_summary row should exist');

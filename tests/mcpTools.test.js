@@ -33,10 +33,16 @@ function freshDb() {
       current_fat_target_g REAL, current_fiber_target_g REAL, current_sugar_limit_g REAL,
       water_target_ml REAL, calorie_override REAL, protein_override REAL, carb_override REAL,
       fat_override REAL);
-    -- the finance side, which must stay unreachable
-    CREATE TABLE money_tx (id INTEGER PRIMARY KEY, merchant TEXT, amount REAL);
+    CREATE TABLE money_tx (id INTEGER PRIMARY KEY, source_id TEXT, source TEXT, bank TEXT,
+      instrument TEXT, last4 TEXT, direction TEXT, amount REAL, payee_raw TEXT, payee TEXT,
+      date TEXT, time TEXT, channel TEXT, hint TEXT, type TEXT, fund TEXT, category TEXT);
+    CREATE TABLE money_settings (key TEXT PRIMARY KEY, value TEXT);
+    CREATE TABLE money_unparsed (id INTEGER PRIMARY KEY, source_id TEXT, source TEXT,
+      subject TEXT, snippet TEXT, date TEXT);
     CREATE TABLE fin_transactions (id INTEGER PRIMARY KEY, note TEXT);
+    -- credentials and plumbing, which must stay unreachable
     CREATE TABLE oauth_tokens (token_hash TEXT, kind TEXT);
+    CREATE TABLE push_subscriptions (id INTEGER PRIMARY KEY, endpoint TEXT, keys_json TEXT);
   `);
   db.exec(`
     INSERT INTO goal (id, goal_weight_kg, target_date, current_calorie_target,
@@ -65,7 +71,26 @@ function freshDb() {
        '{"calories":410,"protein_g":48}', '["chicken breast 300 g","panko 40 g"]', '["Coat","Air fry"]',
        '[]', 'Needs more heat', 1, 0),
       (2, 'Hidden Thing', 1, 5, '[]', '{}', '[]', '[]', '[]', NULL, 0, 1);
-    INSERT INTO money_tx (merchant, amount) VALUES ('Swiggy', 480);
+    INSERT INTO money_settings (key, value) VALUES ('settings', '{"cap":45000,"rent":28000,"salary":150000}');
+    INSERT INTO money_tx (date, time, payee, payee_raw, amount, direction, type, fund, category,
+      bank, instrument, last4, channel, source) VALUES
+      -- November
+      ('2026-11-04', '13:02', 'Swiggy',   'SWIGGY LIMITED',  480,   'out', 'spend', NULL, 'Food delivery and eating out', 'HDFC', 'card', '4521', 'upi', 'HDFC'),
+      ('2026-11-09', '20:11', 'Blinkit',  'BLINKIT',         1250,  'out', 'spend', NULL, 'Groceries', 'HDFC', 'card', '4521', 'upi', 'HDFC'),
+      ('2026-11-22', '09:40', 'Uber',     'UBER INDIA',      320,   'out', 'spend', NULL, 'Transport', 'ICICI', 'card', '8890', 'card', 'ICICI'),
+      -- December
+      ('2026-12-01', '10:00', 'Landlord', 'RENT TFR',        28000, 'out', 'rent_payment', NULL, NULL, 'HDFC', 'account', '4521', 'neft', 'HDFC'),
+      ('2026-12-01', '09:00', 'Vyapar',   'SALARY CREDIT',   150000,'in',  'salary_credit', NULL, NULL, 'HDFC', 'account', '4521', 'neft', 'HDFC'),
+      ('2026-12-02', '21:15', 'Swiggy',   'SWIGGY LIMITED',  1680,  'out', 'spend', NULL, 'Food delivery and eating out', 'HDFC', 'card', '4521', 'upi', 'HDFC'),
+      ('2026-12-03', '12:00', 'Zerodha',  'ZERODHA BROKING', 25000, 'out', 'invested', NULL, NULL, 'HDFC', 'account', '4521', 'neft', 'HDFC'),
+      ('2026-12-04', '19:30', 'Meghana',  'MEGHANA FOODS',   760,   'out', 'spend', NULL, 'Food delivery and eating out', 'ICICI', 'card', '8890', 'card', 'ICICI'),
+      ('2026-12-05', '11:00', 'Amazon',   'AMAZON PAY',      3400,  'out', 'spend', NULL, 'Shopping', 'HDFC', 'card', '4521', 'card', 'HDFC'),
+      ('2026-12-05', '08:00', 'RD',       'RECURRING DEP',   10000, 'out', 'saved', 'emergency', NULL, 'HDFC', 'account', '4521', 'neft', 'HDFC'),
+      ('2026-12-06', '14:20', 'Unknown',  'SOME SHOP',       540,   'out', 'spend', NULL, NULL, 'HDFC', 'card', '4521', 'card', 'HDFC'),
+      -- a duplicate that must never be counted
+      ('2026-12-05', '11:00', 'Amazon',   'AMAZON PAY',      3400,  'out', 'duplicate', NULL, NULL, 'HDFC', 'card', '4521', 'card', 'HDFC');
+    INSERT INTO money_unparsed (source_id, source, subject, snippet, date)
+      VALUES ('m1', 'HDFC', 'USD 40 at Steam: no exchange rate set', '', '2026-12-03');
   `);
   return db;
 }
@@ -105,17 +130,16 @@ test('query tolerates a single trailing semicolon', () => {
   assert.strictEqual(t.query(db, { sql: 'SELECT 1 AS one;' }).rows[0].one, 1);
 });
 
-test('finance and credential tables are unreachable, however they are spelled', () => {
+test('credential and plumbing tables are unreachable, however they are spelled', () => {
   const db = freshDb();
   for (const sql of [
-    'SELECT * FROM money_tx',
-    'SELECT * FROM "money_tx"',
-    'SELECT * FROM [money_tx]',
-    'SELECT * FROM MONEY_TX',
-    'SELECT (SELECT SUM(amount) FROM money_tx) AS total',
-    'WITH x AS (SELECT * FROM fin_transactions) SELECT * FROM x',
     'SELECT * FROM oauth_tokens',
-    'SELECT * FROM food_logs JOIN money_tx ON 1=1',
+    'SELECT * FROM "oauth_tokens"',
+    'SELECT * FROM [oauth_tokens]',
+    'SELECT * FROM OAUTH_TOKENS',
+    'SELECT (SELECT COUNT(*) FROM oauth_tokens) AS n',
+    'WITH x AS (SELECT * FROM push_subscriptions) SELECT * FROM x',
+    'SELECT * FROM food_logs JOIN oauth_tokens ON 1=1',
   ]) {
     const out = t.query(db, { sql });
     assert.ok(out.error, `should have blocked: ${sql}`);
@@ -123,7 +147,14 @@ test('finance and credential tables are unreachable, however they are spelled', 
   }
 });
 
-test('schema introspection is blocked so finance table names stay private', () => {
+test('money tables are readable now that they are in scope', () => {
+  const db = freshDb();
+  const out = t.query(db, { sql: "SELECT SUM(amount) AS s FROM money_tx WHERE type = 'spend'" });
+  assert.ok(!out.error, out.error);
+  assert.strictEqual(out.rows[0].s, 8430);
+});
+
+test('schema introspection is blocked so credential table names stay private', () => {
   const db = freshDb();
   assert.ok(t.query(db, { sql: 'SELECT name FROM sqlite_master' }).error);
   assert.ok(t.query(db, { sql: 'SELECT * FROM sqlite_schema' }).error);
@@ -155,9 +186,9 @@ test('list_tables shows only allowlisted tables, with date spans', () => {
   const rows = t.listTables(db);
   const names = rows.map((r) => r.table);
   assert.ok(names.includes('food_logs'));
-  assert.ok(!names.includes('money_tx'));
-  assert.ok(!names.includes('fin_transactions'));
+  assert.ok(names.includes('money_tx'));
   assert.ok(!names.includes('oauth_tokens'));
+  assert.ok(!names.includes('push_subscriptions'));
   const food = rows.find((r) => r.table === 'food_logs');
   assert.strictEqual(food.rows, 3);
   assert.strictEqual(food.earliest, '2026-12-05');
@@ -166,7 +197,8 @@ test('list_tables shows only allowlisted tables, with date spans', () => {
 
 test('describe_table refuses a table outside the allowlist', () => {
   const db = freshDb();
-  assert.ok(t.describeTable(db, { table: 'money_tx' }).error);
+  assert.ok(t.describeTable(db, { table: 'oauth_tokens' }).error);
+  assert.ok(!t.describeTable(db, { table: 'money_tx' }).error);
   const cols = t.describeTable(db, { table: 'weight_logs' }).columns.map((c) => c.name);
   assert.deepStrictEqual(cols, ['id', 'date', 'weight_kg']);
 });
@@ -265,6 +297,143 @@ test('get_recipe works by id or partial title and parses its JSON columns', () =
   assert.strictEqual(byId.steps[1], 'Air fry');
   assert.strictEqual(t.getRecipe(db, { title: 'bang bang' }).id, 1);
   assert.ok(t.getRecipe(db, { title: 'nothing like this' }).error);
+});
+
+// ─── Money ────────────────────────────────────────────────────────────────────
+
+test('money_month separates spend from transfers, saving and income', () => {
+  const db = freshDb();
+  const m = t.moneyMonth(db, { month: '2026-12' });
+  assert.strictEqual(m.month, '2026-12');
+  // 1680 + 760 + 3400 + 540 — rent, salary, investment and saving are not spend.
+  assert.strictEqual(m.spend_total, 6380);
+  assert.strictEqual(m.salary_credited, 150000);
+  assert.strictEqual(m.rent_paid, 28000);
+  assert.strictEqual(m.invested, 25000);
+  assert.strictEqual(m.saved, 10000);
+});
+
+test('money_month never counts a row the de-duper flagged', () => {
+  const db = freshDb();
+  const m = t.moneyMonth(db, { month: '2026-12' });
+  assert.strictEqual(m.duplicates_excluded, 1);
+  // The duplicate is another 3400 Amazon charge; counting it would give 9780.
+  assert.strictEqual(m.spend_total, 6380);
+  const shopping = m.by_category.find((c) => c.category === 'Shopping');
+  assert.strictEqual(shopping.amount, 3400);
+  assert.strictEqual(shopping.n, 1);
+});
+
+test('money_month reports spend against the cap', () => {
+  const db = freshDb();
+  const m = t.moneyMonth(db, { month: '2026-12' });
+  assert.strictEqual(m.monthly_cap, 45000);
+  assert.strictEqual(m.over_under_cap, 6380 - 45000);
+});
+
+test('money_month buckets uncategorised spend rather than dropping it', () => {
+  const db = freshDb();
+  const m = t.moneyMonth(db, { month: '2026-12' });
+  const unc = m.by_category.find((c) => c.category === 'Uncategorised');
+  assert.strictEqual(unc.amount, 540);
+  assert.strictEqual(m.by_category.reduce((s, c) => s + c.amount, 0), m.spend_total);
+});
+
+test('money_month ranks the biggest spends and surfaces unparsed emails', () => {
+  const db = freshDb();
+  const m = t.moneyMonth(db, { month: '2026-12' });
+  assert.strictEqual(m.biggest_spends[0].payee, 'Amazon');
+  assert.strictEqual(m.biggest_spends[0].amount, 3400);
+  assert.strictEqual(m.unparsed_emails, 1);
+});
+
+test('money_month defaults to the latest month with data and validates the format', () => {
+  const db = freshDb();
+  assert.strictEqual(t.moneyMonth(db, {}).month, '2026-12');
+  assert.ok(t.moneyMonth(db, { month: 'December' }).error);
+  assert.ok(t.moneyMonth(db, { month: '2026-13' }).error);
+});
+
+test('money_month on a month with no data returns zeros, not an error', () => {
+  const db = freshDb();
+  const m = t.moneyMonth(db, { month: '2026-01' });
+  assert.strictEqual(m.spend_total, 0);
+  assert.deepStrictEqual(m.by_category, []);
+});
+
+test('list_transactions filters and reports the matched total', () => {
+  const db = freshDb();
+  const food = t.listTransactions(db, { category: 'Food delivery and eating out' });
+  assert.strictEqual(food.matched, 3);
+  assert.strictEqual(food.matched_amount, 480 + 1680 + 760);
+
+  const swiggy = t.listTransactions(db, { search: 'swiggy' });
+  assert.strictEqual(swiggy.matched, 2);
+
+  const dec = t.listTransactions(db, { from: '2026-12-01', to: '2026-12-31', type: 'spend' });
+  assert.strictEqual(dec.matched, 4);
+
+  const big = t.listTransactions(db, { min_amount: 10000 });
+  assert.strictEqual(big.matched, 4); // rent, salary, investment, RD
+});
+
+test('list_transactions excludes duplicates and sorts newest first', () => {
+  const db = freshDb();
+  const all = t.listTransactions(db, {});
+  assert.ok(all.transactions.every((r) => r.type !== 'duplicate'));
+  assert.strictEqual(all.matched, 11); // 12 rows minus the duplicate
+  assert.strictEqual(all.transactions[0].date, '2026-12-06');
+});
+
+test('list_transactions matches the raw payee as well as the cleaned one', () => {
+  const db = freshDb();
+  assert.strictEqual(t.listTransactions(db, { search: 'amazon pay' }).matched, 1);
+});
+
+test('list_transactions caps rows but still reports the full match count', () => {
+  const db = freshDb();
+  const out = t.listTransactions(db, { limit: 2 });
+  assert.strictEqual(out.returned, 2);
+  assert.strictEqual(out.matched, 11);
+});
+
+test('list_transactions validates its dates', () => {
+  const db = freshDb();
+  assert.ok(t.listTransactions(db, { from: 'last tuesday' }).error);
+  assert.ok(t.listTransactions(db, { to: '2026/12/01' }).error);
+});
+
+test('spending_trend returns months oldest-first with an average', () => {
+  const db = freshDb();
+  const out = t.spendingTrend(db, { months: 6 });
+  assert.deepStrictEqual(out.months.map((m) => m.month), ['2026-11', '2026-12']);
+  assert.strictEqual(out.months[0].spend, 480 + 1250 + 320);
+  assert.strictEqual(out.months[1].spend, 6380);
+  assert.strictEqual(out.average_monthly_spend, Math.round(((2050 + 6380) / 2) * 10) / 10);
+  assert.strictEqual(out.monthly_cap, 45000);
+});
+
+test('spending_trend can narrow to one category', () => {
+  const db = freshDb();
+  const out = t.spendingTrend(db, { months: 6, category: 'Food delivery and eating out' });
+  assert.strictEqual(out.category, 'Food delivery and eating out');
+  assert.strictEqual(out.months.find((m) => m.month === '2026-12').spend, 1680 + 760);
+  assert.strictEqual(out.by_category, null);
+});
+
+test('spending_trend excludes duplicates', () => {
+  const db = freshDb();
+  const out = t.spendingTrend(db, { months: 2, category: 'Shopping' });
+  assert.strictEqual(out.months.find((m) => m.month === '2026-12').spend, 3400);
+});
+
+test('moneySettings survives a missing or malformed blob', () => {
+  const db = freshDb();
+  assert.strictEqual(t.moneySettings(db).cap, 45000);
+  db.prepare("UPDATE money_settings SET value = 'not json' WHERE key = 'settings'").run();
+  assert.deepStrictEqual(t.moneySettings(db), {});
+  db.prepare("DELETE FROM money_settings").run();
+  assert.deepStrictEqual(t.moneySettings(db), {});
 });
 
 // ─── Registry ─────────────────────────────────────────────────────────────────

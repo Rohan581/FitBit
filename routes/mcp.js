@@ -80,10 +80,13 @@ function handleMessage(msg) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
         instructions:
-          "Rohan's fitness app database, read-only. Food logs, weight and body measurements, " +
-          'lifting sessions with every set, steps and Apple Health workouts, sleep, water and recipes. ' +
-          'Call list_tables first if you need the data shape; use query for anything the other tools ' +
-          'do not cover. Finance data is deliberately not exposed. Nothing here can be modified.',
+          "Rohan's fitness and money app, read-only. Fitness: food logs, weight and body " +
+          'measurements, lifting sessions with every set, steps and Apple Health workouts, sleep, ' +
+          'water, recipes. Money: bank and card transactions ingested from email, categorised, with ' +
+          'monthly totals against a spending cap — all amounts are INR. In money_tx only type=spend ' +
+          'is real outgoing spending, and rows with type=duplicate are already discounted by the ' +
+          "app's de-duper, so never count them. Call list_tables first if you need the data shape; " +
+          'use query for anything the purpose-built tools do not cover. Nothing here can be modified.',
       });
     }
 
