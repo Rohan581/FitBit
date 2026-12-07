@@ -47,7 +47,7 @@ function freshDb() {
   db.exec(`
     INSERT INTO goal (id, goal_weight_kg, target_date, current_calorie_target,
       current_protein_target_g, current_fiber_target_g, calorie_override)
-      VALUES (1, 77, '2027-01-31', 2173, 170, 30, 2100);
+      VALUES (1, 77, '2027-01-31', 2173, 170, 30, 0);
     INSERT INTO food_logs (date, meal_type, food_name, quantity, unit_used, calories,
       protein_g, carbs_g, fat_g, fiber_g, sugar_g, logged_at) VALUES
       ('2026-12-05', 'lunch', 'Chicken curry', 250, 'g', 420, 38, 9, 26, 2, 3, '2026-12-05T13:00:00Z'),
@@ -205,11 +205,21 @@ test('describe_table refuses a table outside the allowlist', () => {
 
 // ─── Convenience tools ────────────────────────────────────────────────────────
 
-test('targets prefer an override over the computed value', () => {
+test('targets read current_*, since *_override is a flag and not a value', () => {
   const db = freshDb();
   const g = t.targets(db);
-  assert.strictEqual(g.calories, 2100); // override, not 2173
-  assert.strictEqual(g.protein_g, 170); // no override set
+  // calorie_override = 0 means "recalibration may update this", not "target 0".
+  assert.strictEqual(g.calories, 2173);
+  assert.strictEqual(g.protein_g, 170);
+  assert.deepStrictEqual(g.manually_pinned, []);
+});
+
+test('a set override flag pins the target without becoming the target', () => {
+  const db = freshDb();
+  db.prepare('UPDATE goal SET calorie_override = 1 WHERE id = 1').run();
+  const g = t.targets(db);
+  assert.strictEqual(g.calories, 2173, 'must not report the flag value as kcal');
+  assert.deepStrictEqual(g.manually_pinned, ['calorie']);
 });
 
 test('day_summary gathers every stream for the date', () => {
@@ -225,7 +235,7 @@ test('day_summary gathers every stream for the date', () => {
   assert.strictEqual(d.training.workout_type, 'upper_a');
   assert.strictEqual(d.training.sets.length, 3);
   assert.strictEqual(d.training.sets[0].exercise, 'Incline DB Press');
-  assert.strictEqual(d.targets.calories, 2100);
+  assert.strictEqual(d.targets.calories, 2173);
 });
 
 test('day_summary on an empty date returns nulls, not an error', () => {
