@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { parseLog, parseNutrientField, cleanLines, guessMeal } = require('../lib/parseLogLine');
+const { parseLog, parseNutrientField, parseBareNumber, cleanLines, guessMeal } = require('../lib/parseLogLine');
 
 // A fixed hour keeps meal-guessing deterministic.
 const at = (hour) => ({ now: hour });
@@ -147,4 +147,100 @@ Dinner | Chicken soup | 420 kcal | 48g P | 16g C | 18g F | 3g Fib
   assert.strictEqual(entries.length, 2, `errors: ${JSON.stringify(errors)}`);
   assert.strictEqual(entries[0].calories + entries[1].calories, 770);
   assert.strictEqual(entries[0].protein_g + entries[1].protein_g, 69);
+});
+
+// ─── positional (bare number) format ──────────────────────────────────────────
+// The format the app documents — Meal | Item | kcal | P | C | F | Fib — has no
+// labels on the numbers. The parser only read labelled fields, so a line in the
+// documented format failed with "needs a calorie value".
+
+test('reads the documented bare-number format', () => {
+  const { entries, errors } = parseLog(
+    'Dinner | Chicken curry 250g breast | 440 | 50 | 8 | 22 | 2');
+  assert.strictEqual(errors.length, 0, JSON.stringify(errors));
+  const e = entries[0];
+  assert.strictEqual(e.food_name, 'Chicken curry 250g breast');
+  assert.strictEqual(e.meal_type, 'dinner');
+  assert.strictEqual(e.calories, 440);
+  assert.strictEqual(e.protein_g, 50);
+  assert.strictEqual(e.carbs_g, 8);
+  assert.strictEqual(e.fat_g, 22);
+  assert.strictEqual(e.fiber_g, 2);
+  assert.strictEqual(e.sugar_g, null);
+});
+
+test('a name containing a weight is not mistaken for a macro', () => {
+  const { entries, errors } = parseLog(
+    'Dinner | Chicken curry (250 g, breast, home-style) | 440 | 50 | 8 | 22 | 2');
+  assert.strictEqual(errors.length, 0, JSON.stringify(errors));
+  assert.strictEqual(entries[0].food_name, 'Chicken curry (250 g, breast, home-style)');
+  assert.strictEqual(entries[0].calories, 440);
+  assert.strictEqual(entries[0].protein_g, 50);
+});
+
+test('partial positional lines leave the rest unknown, not zero', () => {
+  const e = parseLog('Lunch | Banana | 105').entries[0];
+  assert.strictEqual(e.calories, 105);
+  assert.strictEqual(e.protein_g, null);
+  assert.strictEqual(e.fiber_g, null);
+});
+
+test('a bare number may carry a g suffix', () => {
+  const e = parseLog('Dinner | Paneer | 320 | 18g | 6g | 25g').entries[0];
+  assert.strictEqual(e.calories, 320);
+  assert.strictEqual(e.protein_g, 18);
+  assert.strictEqual(e.carbs_g, 6);
+  assert.strictEqual(e.fat_g, 25);
+});
+
+test('labels win and positional fills only what is left', () => {
+  const e = parseLog('Dinner | Dal | 440 kcal | 50 | 8 | 22 | 2').entries[0];
+  assert.strictEqual(e.calories, 440);
+  assert.strictEqual(e.protein_g, 50);
+  assert.strictEqual(e.carbs_g, 8);
+  assert.strictEqual(e.fat_g, 22);
+  assert.strictEqual(e.fiber_g, 2);
+
+  const f = parseLog('Dinner | Dal | 440 | 50 g protein | 8 | 22').entries[0];
+  assert.strictEqual(f.calories, 440, 'bare 440 should fill the empty calorie slot');
+  assert.strictEqual(f.protein_g, 50);
+  assert.strictEqual(f.carbs_g, 8);
+  assert.strictEqual(f.fat_g, 22);
+});
+
+test('the labelled format still parses exactly as before', () => {
+  const e = parseLog('Dinner | Chicken 65 | 350 kcal | 21g P | 11g C | 23g F | 1g Fib').entries[0];
+  assert.strictEqual(e.calories, 350);
+  assert.strictEqual(e.protein_g, 21);
+  assert.strictEqual(e.carbs_g, 11);
+  assert.strictEqual(e.fat_g, 23);
+  assert.strictEqual(e.fiber_g, 1);
+});
+
+test('a leading bare number is still read as the name', () => {
+  const e = parseLog('Dinner | 65 | 350 kcal').entries[0];
+  assert.strictEqual(e.food_name, '65');
+  assert.strictEqual(e.calories, 350);
+});
+
+test('more than six numbers warns rather than dropping silently', () => {
+  const r = parseLog('Dinner | Thali | 800 | 40 | 90 | 30 | 10 | 12 | 99').results[0];
+  assert.strictEqual(r.entry.calories, 800);
+  assert.strictEqual(r.entry.sugar_g, 12);
+  assert.ok(r.entry.warnings.some((w) => /extra number/.test(w)), JSON.stringify(r.entry.warnings));
+});
+
+test('a line with no name and only numbers is still rejected', () => {
+  const { errors } = parseLog('440 | 50 | 8');
+  assert.strictEqual(errors.length, 1);
+});
+
+test('parseBareNumber accepts only unlabelled quantities', () => {
+  assert.strictEqual(parseBareNumber('440'), 440);
+  assert.strictEqual(parseBareNumber('22.5'), 22.5);
+  assert.strictEqual(parseBareNumber('1,250'), 1250);
+  assert.strictEqual(parseBareNumber('18g'), 18);
+  assert.strictEqual(parseBareNumber('440 kcal'), null);
+  assert.strictEqual(parseBareNumber('2 rotis'), null);
+  assert.strictEqual(parseBareNumber('Chicken'), null);
 });
