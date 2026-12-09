@@ -23,6 +23,8 @@ function freshDb() {
     CREATE TABLE exercises (id INTEGER PRIMARY KEY, name TEXT);
     CREATE TABLE workout_sessions (id INTEGER PRIMARY KEY, date TEXT, workout_type TEXT,
       completed INTEGER, duration_min INTEGER);
+    CREATE TABLE session_exercises (id INTEGER PRIMARY KEY, session_id INTEGER, slot INTEGER,
+      planned_exercise_id INTEGER, actual_exercise_id INTEGER, was_swapped INTEGER, is_bonus INTEGER);
     CREATE TABLE workout_sets (id INTEGER PRIMARY KEY, session_id INTEGER, exercise_id INTEGER,
       set_number INTEGER, weight_kg REAL, reps INTEGER);
     CREATE TABLE recipes (id INTEGER PRIMARY KEY, seed_key TEXT, title TEXT, servings REAL,
@@ -169,12 +171,23 @@ test('a table added by a later migration is readable without a code change', () 
 
 test('a future table whose name suggests secrets is blocked by the pattern', () => {
   const db = freshDb();
-  for (const name of ['api_keys', 'gmail_tokens', 'user_credentials', 'app_secrets', 'sessions']) {
+  for (const name of ['api_keys', 'gmail_tokens', 'user_credentials', 'app_secrets']) {
     db.exec(`CREATE TABLE ${name} (id INTEGER PRIMARY KEY, v TEXT)`);
     assert.ok(t.isBlocked(name), `${name} should be blocked by the name pattern`);
     assert.ok(t.query(db, { sql: `SELECT * FROM ${name}` }).error, `${name} should not be queryable`);
     assert.ok(!t.listTables(db).some((r) => r.table === name), `${name} should not be listed`);
   }
+});
+
+test('the name pattern does not collide with the app\'s own vocabulary', () => {
+  // "session" was in the pattern and blocked these two outright, which reads as
+  // missing data rather than a blocked table.
+  const db = freshDb();
+  for (const name of ['workout_sessions', 'session_exercises', 'sessions']) {
+    assert.ok(!t.isBlocked(name), `${name} must stay readable`);
+  }
+  assert.ok(!t.query(db, { sql: 'SELECT COUNT(*) AS n FROM workout_sessions' }).error);
+  assert.ok(!t.query(db, { sql: 'SELECT COUNT(*) AS n FROM session_exercises' }).error);
 });
 
 test("SQLite's own bookkeeping tables are not presented as app data", () => {
