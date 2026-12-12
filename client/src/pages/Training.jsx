@@ -965,7 +965,17 @@ export default function Training() {
           <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)' }}>
             <div className="bg-card rounded-[20px] p-6 mx-8 max-w-sm w-full">
               <h3 className="text-[17px] font-bold text-tx">Discard this session?</h3>
-              <p className="text-[14px] text-tx-2 mt-2">Logged sets will be deleted.</p>
+              {/* A generic "logged sets will be deleted" is easy to tap past.
+                  Naming the count makes the cost of the tap concrete. */}
+              <p className="text-[14px] text-tx-2 mt-2">
+                {(() => {
+                  const done = Object.values(sessionSets)
+                    .reduce((n, arr) => n + arr.filter(s => s.done).length, 0);
+                  return done > 0
+                    ? `${done} logged set${done === 1 ? '' : 's'} will be permanently deleted. This cannot be undone.`
+                    : 'Nothing has been logged yet, so nothing will be lost.';
+                })()}
+              </p>
               <div className="flex gap-3 mt-5">
                 <button
                   onClick={() => setShowCancelConfirm(false)}
