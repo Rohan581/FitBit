@@ -499,20 +499,54 @@ export default function Training() {
     setSwapExercise(null);
   }
 
+  /**
+   * Log cardio against the session.
+   *
+   * This used to await the server and add to the list only on success, with an
+   * empty catch commented "offline fallback" — there was no fallback. Any
+   * failed request dropped the cardio silently, so the button looked dead and
+   * pressing it again did nothing again. Add locally first, then sync; a
+   * failure keeps the entry and retries when the workout is finished.
+   */
   async function handleAddCardio(type, durationMin) {
     if (!session) return;
+    setShowCardioAdd(false);
+    const tempId = `local_${Date.now()}`;
+    setSessionCardio(prev => [...prev, { id: tempId, type, duration_min: durationMin, synced: false }]);
     try {
       const result = await api.addSessionCardio(session.session_id, { type, duration_min: durationMin });
-      setSessionCardio(prev => [...prev, { id: result.id, type, duration_min: durationMin }]);
-    } catch { /* offline fallback */ }
-    setShowCardioAdd(false);
+      setSessionCardio(prev => prev.map(c => (c.id === tempId ? { ...c, id: result.id, synced: true } : c)));
+    } catch (err) {
+      console.error('Cardio sync failed, kept locally and will retry on finish:', err);
+    }
+  }
+
+  /** Push any cardio that never reached the server. Returns what is still unsynced. */
+  async function flushPendingCardio() {
+    if (!session) return [];
+    const pending = sessionCardio.filter(c => c.synced === false);
+    const stillPending = [];
+    for (const c of pending) {
+      try {
+        const result = await api.addSessionCardio(session.session_id, {
+          type: c.type, duration_min: c.duration_min,
+        });
+        setSessionCardio(prev => prev.map(x => (x.id === c.id ? { ...x, id: result.id, synced: true } : x)));
+      } catch {
+        stillPending.push(c);
+      }
+    }
+    return stillPending;
   }
 
   async function handleRemoveCardio(cardioId) {
     if (!session) return;
-    try {
-      await api.removeSessionCardio(session.session_id, cardioId);
-    } catch {}
+    // A local-only entry was never on the server, so there is nothing to delete.
+    if (!String(cardioId).startsWith('local_')) {
+      try {
+        await api.removeSessionCardio(session.session_id, cardioId);
+      } catch {}
+    }
     setSessionCardio(prev => prev.filter(c => c.id !== cardioId));
   }
 
@@ -540,6 +574,13 @@ export default function Training() {
     const remaining = await pendingCount();
     if (remaining > 0) {
       console.warn(`Finishing workout with ${remaining} unsynced sets — sync will continue in background`);
+    }
+
+    // Last chance for any cardio that failed to reach the server when it was
+    // added — better here than losing it when the session state is cleared.
+    const unsyncedCardio = await flushPendingCardio();
+    if (unsyncedCardio.length) {
+      console.error(`${unsyncedCardio.length} cardio entr(ies) could not be saved to the server.`);
     }
 
     try {
@@ -1666,6 +1707,14 @@ function CardioAddSheet({ onAdd, onClose, defaultMinutes }) {
             className="mt-2 w-full px-3 py-2.5 rounded-[13px] border border-hair text-[14px] text-tx bg-card-2"
           />
         </div>
+        {/* The button is disabled until a machine is chosen. With nothing
+            saying so, it reads as a broken button — which is exactly how it
+            was reported. Name what is missing instead. */}
+        {(!type || !duration) && (
+          <p className="text-[12.5px] font-semibold text-tx-3 text-center">
+            {!type && !duration ? 'Pick a machine and a duration' : !type ? 'Pick a machine first' : 'Set a duration'}
+          </p>
+        )}
         <button
           onClick={() => type && duration && onAdd(type, parseInt(duration))}
           disabled={!type || !duration}
