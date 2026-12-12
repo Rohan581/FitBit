@@ -130,6 +130,9 @@ export default function Training() {
   // Sheets
   const [detailExercise, setDetailExercise] = useState(null);
   const [swapExercise, setSwapExercise] = useState(null);
+  // Exercises added by hand during the session, beyond the template's slots.
+  const [addedExercises, setAddedExercises] = useState([]);
+  const [showAddExercise, setShowAddExercise] = useState(false);
   const [progExercise, setProgExercise] = useState(null);
   const [activitySheetOpen, setActivitySheetOpen] = useState(false);
 
@@ -169,6 +172,7 @@ export default function Training() {
       setCompletedExercises(new Set(saved.completedExercises || []));
       setSessionCardio(saved.cardio || []);
       setSwappedExercises(saved.swaps || {});
+      setAddedExercises(saved.added || []);
       setScreen('workout');
     }
   }, []);
@@ -183,9 +187,10 @@ export default function Training() {
         completedExercises: [...completedExercises],
         cardio: sessionCardio,
         swaps: swappedExercises,
+        added: addedExercises,
       });
     }
-  }, [session, sessionSets, startedAt, completedExercises, sessionCardio, swappedExercises]);
+  }, [session, sessionSets, startedAt, completedExercises, sessionCardio, swappedExercises, addedExercises]);
 
   // Auto-advance to next slot when all sets of current exercise are done
   useEffect(() => {
@@ -359,6 +364,53 @@ export default function Training() {
       const resequenced = filtered.map((s, i) => ({ ...s, set_number: i + 1 }));
       return { ...prev, [exId]: resequenced };
     });
+  }
+
+  /**
+   * Add an exercise that isn't in today's template.
+   *
+   * Sets are stored against an exercise_id and synced on their own, so an
+   * added exercise needs no session_exercises row to be logged — it behaves
+   * like any other slot from here on. Slots are numbered past the template's
+   * last so ordering and the skip-ahead confirm keep working.
+   */
+  function handleAddExercise(exercise) {
+    setShowAddExercise(false);
+    if (!exercise?.id) return;
+    const templateMax = Math.max(
+      0,
+      ...(next_workout?.exercises || []).map(e => e.slot || 0),
+      ...addedExercises.map(e => e.slot || 0),
+    );
+    const entry = {
+      exercise_id: exercise.id,
+      name: exercise.name,
+      sets: 3,
+      reps: '8-12',
+      slot: templateMax + 1,
+      is_bonus: false,
+      is_added: true,
+    };
+    setAddedExercises(prev => (prev.some(e => e.exercise_id === exercise.id) ? prev : [...prev, entry]));
+    setSessionSets(prev => (
+      prev[exercise.id]
+        ? prev
+        : { ...prev, [exercise.id]: Array.from({ length: 3 }, (_, i) => ({ set_number: i + 1, weight_kg: '', reps: '', done: false })) }
+    ));
+    setActiveExId(exercise.id);
+  }
+
+  /** Remove an added exercise, as long as nothing has been logged against it. */
+  function handleRemoveAdded(ex) {
+    const logged = (sessionSets[ex.exercise_id] || []).some(s => s.done);
+    if (logged) return;
+    setAddedExercises(prev => prev.filter(e => e.exercise_id !== ex.exercise_id));
+    setSessionSets(prev => {
+      const updated = { ...prev };
+      delete updated[ex.exercise_id];
+      return updated;
+    });
+    setActiveExId(prev => (prev === ex.exercise_id ? null : prev));
   }
 
   async function handleSwapExercise(oldEx, newExName) {
@@ -601,25 +653,32 @@ export default function Training() {
 
   if (screen === 'workout' && session) {
     // Apply swaps to exercise list
-    const effectiveExercises = next_workout.exercises.map(ex => {
+    const effectiveExercises = [...next_workout.exercises, ...addedExercises].map(ex => {
       const swap = swappedExercises[ex.exercise_id];
       if (swap) return { ...ex, exercise_id: swap.exercise_id, name: swap.name, _originalId: ex.exercise_id };
       return ex;
     }).sort((a, b) => (a.slot || 0) - (b.slot || 0));
 
-    const coreExercises = effectiveExercises;
+    // "Main lifts" means the core prescription only — used for the counters,
+    // never for rendering. A bonus is optional by definition, so counting it
+    // made the header read "4 of 5" on a session with everything required
+    // already done; an exercise added by hand is extra for the same reason.
+    const coreExercises = effectiveExercises.filter(ex => !ex.is_bonus && !ex.is_added);
+
+    const isExDone = (ex) => {
+      const s = sessionSets[ex.exercise_id] || [];
+      return s.length > 0 && s.every(x => x.done);
+    };
 
     const coreCount = coreExercises.length;
-    const coreDoneCount = coreExercises.filter(
-      ex => ex.exercise_id && (sessionSets[ex.exercise_id] || []).every(s => s.done) && (sessionSets[ex.exercise_id] || []).length > 0
-    ).length;
+    const coreDoneCount = coreExercises.filter(ex => ex.exercise_id && isExDone(ex)).length;
 
-    // Determine which exercise should be active (first non-done)
+    // Determine which exercise should be active (first non-done). Searched over
+    // everything, not just core, so a bonus can take focus once the main work
+    // is finished.
     const currentActive = activeExId || (() => {
-      const firstUnfinished = coreExercises.find(
-        ex => ex.exercise_id && !((sessionSets[ex.exercise_id] || []).length > 0 && (sessionSets[ex.exercise_id] || []).every(s => s.done))
-      );
-      return firstUnfinished?.exercise_id || coreExercises[0]?.exercise_id;
+      const firstUnfinished = effectiveExercises.find(ex => ex.exercise_id && !isExDone(ex));
+      return firstUnfinished?.exercise_id || effectiveExercises[0]?.exercise_id;
     })();
 
     // Auto-advance: after completing all sets of the active exercise, move to next
@@ -627,10 +686,10 @@ export default function Training() {
     const activeSets = sessionSets[currentActive] || [];
     const activeAllDone = activeSets.length > 0 && activeSets.every(s => s.done);
 
-    // Time budget calculation
-    const liftsToGo = coreExercises.filter(
-      ex => ex.exercise_id && !((sessionSets[ex.exercise_id] || []).length > 0 && (sessionSets[ex.exercise_id] || []).every(s => s.done))
-    ).length;
+    // Time budget calculation. Counts core only, to match the "main lifts"
+    // wording beside it; the estimate below still includes bonus time, since
+    // that time is real.
+    const liftsToGo = coreExercises.filter(ex => ex.exercise_id && !isExDone(ex)).length;
     const estimateRemaining = (() => {
       let total = 0;
       for (const ex of effectiveExercises) {
@@ -652,6 +711,11 @@ export default function Training() {
 
     // Handle clicking a collapsed slot
     function handleSlotTap(targetExId) {
+      // A slot whose exercise name has no row in `exercises` arrives with no
+      // id. Selecting it used to set the active exercise to undefined, which
+      // blanked the card and left the skip dialog naming whatever was active
+      // before — the Reverse Pec Deck bug. Refuse the tap instead.
+      if (!targetExId) return;
       if (targetExId === currentActive) return;
       const targetEx = effectiveExercises.find(e => e.exercise_id === targetExId);
       // If the current active slot is ahead of the target, no confirm needed
@@ -716,7 +780,7 @@ export default function Training() {
             )}
 
             {/* Core exercises */}
-            {coreExercises.map((ex, i) => {
+            {effectiveExercises.map((ex, i) => {
               const isActive = ex.exercise_id === currentActive;
               const exSets = sessionSets[ex.exercise_id] || [];
               const allDone = exSets.length > 0 && exSets.every(s => s.done);
@@ -754,9 +818,22 @@ export default function Training() {
                   onDetail={setDetailExercise} onProg={setProgExercise} onSwap={setSwapExercise}
                 />
               ) : (
-                <CollapsedExercise key={ex.exercise_id || i} ex={ex} allDone={allDone} onTap={() => handleSlotTap(ex.exercise_id)} />
+                <CollapsedExercise
+                  key={ex.exercise_id || `slot-${ex.slot}-${i}`}
+                  ex={ex} allDone={allDone}
+                  onTap={() => handleSlotTap(ex.exercise_id)}
+                  onSwap={setSwapExercise}
+                  onRemove={ex.is_added && !allDone ? handleRemoveAdded : undefined}
+                />
               );
             })}
+
+            <button
+              onClick={() => setShowAddExercise(true)}
+              className="w-full rounded-[20px] border border-dashed border-hair py-3.5 text-[14px] font-semibold text-tx-3 press-scale"
+            >
+              + Add exercise
+            </button>
 
             {/* In-session cardio — always at the end */}
             <div className="mt-2">
@@ -928,6 +1005,13 @@ export default function Training() {
         {/* Sheets */}
         {detailExercise && <ExerciseDetailSheet exerciseId={detailExercise.id || detailExercise} exerciseName={detailExercise.name} onClose={() => setDetailExercise(null)} />}
         {swapExercise && <SwapSheet exercise={swapExercise} originalName={swapExercise._originalId ? next_workout.exercises.find(e => e.exercise_id === swapExercise._originalId)?.name : null} onSwap={(subName) => handleSwapExercise(swapExercise, subName)} onClose={() => setSwapExercise(null)} />}
+        {showAddExercise && (
+          <AddExerciseSheet
+            onPick={handleAddExercise}
+            onClose={() => setShowAddExercise(false)}
+            exclude={effectiveExercises.map(e => e.exercise_id).filter(Boolean)}
+          />
+        )}
         {progExercise && <ProgressionSheet exerciseId={progExercise} onClose={() => setProgExercise(null)} />}
       </div>
     );
@@ -1344,26 +1428,55 @@ export default function Training() {
 
 // ─── Exercise Card (reusable for template + catch-up) ───────
 // ─── Collapsed exercise row (non-active slot) ──────────────
-function CollapsedExercise({ ex, allDone, onTap }) {
+function CollapsedExercise({ ex, allDone, onTap, onSwap, onRemove }) {
+  // An exercise the templates name but the exercises table doesn't have cannot
+  // be selected or swapped, because every one of those paths is keyed on its
+  // id. Say so on the card rather than looking broken when tapped.
+  const unavailable = !ex.exercise_id;
   return (
-    <button
-      onClick={onTap}
-      className="bg-card rounded-[20px] border border-hair p-4 w-full text-left press-scale"
-      style={{ opacity: allDone ? 0.6 : 0.75 }}
+    <div
+      className="bg-card rounded-[20px] border border-hair w-full press-scale"
+      style={{ opacity: unavailable ? 0.45 : allDone ? 0.6 : 0.75 }}
     >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 min-w-0">
-          {allDone && <span className="text-points text-[14px]">✓</span>}
-          <span className={`text-[15px] font-semibold truncate ${allDone ? 'text-tx-2 line-through' : 'text-tx'}`}>
-            {ex.name}
-          </span>
+      <button onClick={unavailable ? undefined : onTap} disabled={unavailable} className="w-full text-left p-4 pb-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 min-w-0">
+            {allDone && <span className="text-points text-[14px]">✓</span>}
+            <span className={`text-[15px] font-semibold truncate ${allDone ? 'text-tx-2 line-through' : 'text-tx'}`}>
+              {ex.name}
+            </span>
+            {ex.is_bonus && <span className="text-[10.5px] font-medium text-tx-3 opacity-70">bonus</span>}
+          </div>
+          <span className="text-[13px] text-tx-3 flex-shrink-0 ml-2">{ex.sets}×{ex.reps}</span>
         </div>
-        <span className="text-[13px] text-tx-3 flex-shrink-0 ml-2">{ex.sets}×{ex.reps}</span>
+        {ex.gap_reason && (
+          <div className="text-[11.5px] font-medium text-tx-3 mt-1">{ex.gap_reason}</div>
+        )}
+        {unavailable && (
+          <div className="text-[11.5px] font-medium text-tx-3 mt-1">Not set up in your exercise list — swap it for one that is.</div>
+        )}
+      </button>
+      {/* Swap lives here too, not only on the open card: a slot you cannot make
+          active was previously a slot you could not change either. */}
+      <div className="flex gap-4 px-4 pb-3">
+        {onSwap && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onSwap(ex); }}
+            className="text-[12.5px] font-semibold text-tx-3 press-scale"
+          >
+            Swap
+          </button>
+        )}
+        {onRemove && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onRemove(ex); }}
+            className="text-[12.5px] font-semibold text-tx-3 press-scale"
+          >
+            Remove
+          </button>
+        )}
       </div>
-      {ex.gap_reason && (
-        <div className="text-[11.5px] font-medium text-tx-3 mt-1">{ex.gap_reason}</div>
-      )}
-    </button>
+    </div>
   );
 }
 
@@ -2033,6 +2146,76 @@ function SwapSheet({ exercise, originalName, onSwap, onClose }) {
           <p className="text-[13px] text-tx-3 py-4 text-center">No substitutes available for this exercise.</p>
         )}
         <p className="text-[12px] text-tx-3 mt-3">Tap a substitute to swap it in. Prescribed sets carry over.</p>
+      </div>
+    </Sheet>
+  );
+}
+
+// ─── Add Exercise Sheet ──────────────────────────────────────
+// Searches the full exercise library so anything can be logged, not only what
+// today's template happens to prescribe.
+function AddExerciseSheet({ onPick, onClose, exclude = [] }) {
+  const [all, setAll] = useState([]);
+  const [query, setQuery] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.getExercises()
+      .then(list => { if (!cancelled) { setAll(list || []); setLoading(false); } })
+      .catch(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
+
+  // The API returns primary_muscles as an array; older rows may carry a single
+  // primary_muscle string, so accept both.
+  const musclesOf = (e) => {
+    const m = e.primary_muscles ?? e.primary_muscle;
+    if (Array.isArray(m)) return m;
+    return m ? [m] : [];
+  };
+
+  const inSession = new Set(exclude);
+  const q = query.trim().toLowerCase();
+  const matches = all
+    .filter(e => !inSession.has(e.id))
+    .filter(e => !q || e.name.toLowerCase().includes(q)
+      || musclesOf(e).some(m => String(m).toLowerCase().includes(q)))
+    .slice(0, 40);
+
+  return (
+    <Sheet open={true} onClose={onClose} title="Add exercise">
+      <div className="px-5 pb-6">
+        <input
+          autoFocus
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by name or muscle"
+          className="w-full px-4 py-3 rounded-[14px] border border-hair bg-card text-[15px] text-tx mb-3"
+        />
+        {loading && <p className="text-[13px] text-tx-3 py-4 text-center">Loading your exercise list…</p>}
+        {!loading && matches.length === 0 && (
+          <p className="text-[13px] text-tx-3 py-4 text-center">
+            {q ? `Nothing matching "${query}".` : 'Everything is already in this session.'}
+          </p>
+        )}
+        <div className="space-y-2">
+          {matches.map(e => (
+            <button
+              key={e.id}
+              onClick={() => onPick(e)}
+              className="w-full text-left px-4 py-3.5 rounded-[14px] border border-hair press-scale hover:border-points transition-colors"
+            >
+              <div className="text-[14px] font-semibold text-tx-2">{e.name}</div>
+              {musclesOf(e).length > 0 && (
+                <div className="text-[11.5px] text-tx-3 mt-0.5 capitalize">
+                  {musclesOf(e).slice(0, 3).map(m => String(m).replace(/_/g, ' ')).join(', ')}
+                </div>
+              )}
+            </button>
+          ))}
+        </div>
+        <p className="text-[12px] text-tx-3 mt-3">Added as 3 sets. It logs exactly like a prescribed lift, and counts as extra rather than as a main lift.</p>
       </div>
     </Sheet>
   );
