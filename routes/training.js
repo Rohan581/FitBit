@@ -1138,7 +1138,16 @@ router.post('/sessions', (req, res) => {
   );
   for (const ex of sessionExercises) {
     const exId = ex.exercise_id || db.prepare('SELECT id FROM exercises WHERE name = ?').get(ex.name)?.id;
-    if (exId) insertSE.run(sessionId, ex.slot, exId, exId, ex.is_bonus ? 1 : 0);
+    if (exId) {
+      insertSE.run(sessionId, ex.slot, exId, exId, ex.is_bonus ? 1 : 0);
+    } else {
+      // The slot is dropped from the session but the client still renders it
+      // from the template, where it has no id and cannot be selected. Silence
+      // here is what turned a seeding gap into a dead slot mid-workout.
+      console.error(
+        `[SESSION ${sessionId}] slot ${ex.slot} dropped: no exercises row named "${ex.name}". ` +
+        'Fix the template name or seed the exercise — this slot will be untappable in the app.');
+    }
   }
 
   res.json({ session_id: sessionId, workout_type: workout.type, date: today });

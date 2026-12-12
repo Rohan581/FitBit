@@ -59,7 +59,7 @@ const UPPER_B = {
     { name: 'Seated Cable Row', sets: 3, reps: '10-12', slot: 2, is_bonus: false, primary_muscle: 'back' },
     { name: 'Preacher Curl (EZ Bar)', sets: 3, reps: '10-12', slot: 3, is_bonus: false, primary_muscle: 'biceps' },
     { name: 'Dumbbell Lateral Raise', sets: 3, reps: '12-15', slot: 4, is_bonus: false, primary_muscle: 'shoulders' },
-    { name: 'Reverse Pec Deck', sets: 3, reps: '12-15', slot: 5, is_bonus: true, primary_muscle: 'rear_delts' },
+    { name: 'Rear Delt Fly', sets: 3, reps: '12-15', slot: 5, is_bonus: true, primary_muscle: 'rear_delts' },
   ],
   bench_swap_options: ['Standing Cable Chest Press', 'Pec Fly Machine (Pec Deck)'],
 };
@@ -112,7 +112,7 @@ const KB_LOWER = {
     { name: 'Smith Machine Calf Raise', sets: 4, reps: '10-15', slot: 2, is_bonus: false, primary_muscle: 'calves' },
     { name: 'Back Extension', sets: 3, reps: '12-15', slot: 3, is_bonus: false, primary_muscle: 'lower_back' },
     { name: 'Cable Crunch', sets: 3, reps: '10-12', slot: 4, is_bonus: false, primary_muscle: 'abs' },
-    { name: 'Reverse Pec Deck', sets: 3, reps: '12-15', slot: 5, is_bonus: true, primary_muscle: 'rear_delts' },
+    { name: 'Rear Delt Fly', sets: 3, reps: '12-15', slot: 5, is_bonus: true, primary_muscle: 'rear_delts' },
   ],
 };
 
@@ -168,13 +168,47 @@ const BANNED_EQUIPMENT = new Set([
 
 // Substitution rules for missing equipment
 const EQUIPMENT_SUBSTITUTIONS = {
-  'Overhead Cable Tricep Extension': ['Cable Tricep Pushdown', 'Dumbbell Overhead Extension'],
+  'Overhead Cable Tricep Extension': ['Cable Tricep Pushdown', 'Overhead Tricep Extension'],
   'Pec Fly Machine (Pec Deck)': ['Cable Chest Fly'],
   'Barbell Bench Press': ['Standing Cable Chest Press', 'Pec Fly Machine (Pec Deck)'],
 };
 
+/**
+ * Every exercise name the templates, bench swaps and equipment substitutions
+ * can ask for.
+ */
+function referencedExerciseNames() {
+  const names = new Set();
+  for (const t of [UPPER_A, LOWER_A, UPPER_B, LOWER_B, KB_UPPER_A, KB_UPPER_B, KB_UPPER_C, KB_LOWER]) {
+    for (const ex of t.exercises || []) names.add(ex.name);
+    for (const n of t.bench_swap_options || []) names.add(n);
+  }
+  for (const [from, options] of Object.entries(EQUIPMENT_SUBSTITUTIONS)) {
+    names.add(from);
+    for (const n of options) names.add(n);
+  }
+  return [...names].sort();
+}
+
+/**
+ * Names the templates reference that have no row in `exercises`.
+ *
+ * A name that does not resolve is dropped when the session is built, so the
+ * slot silently vanishes — and the client, which renders from the template
+ * rather than the session, still shows it, with no id behind it. Tapping it
+ * then does nothing at all. "Reverse Pec Deck" sat in the Upper B bonus slot
+ * like that until Rohan tried to use it mid-workout, which is exactly the
+ * wrong place to find out.
+ */
+function missingExercises(db) {
+  const lookup = db.prepare('SELECT id FROM exercises WHERE name = ?');
+  return referencedExerciseNames().filter((name) => !lookup.get(name));
+}
+
 module.exports = {
   UPPER_A, LOWER_A, UPPER_B, LOWER_B,
+  referencedExerciseNames,
+  missingExercises,
   ROTATION,
   SUCCESSOR_MAP,
   KB_UPPER_A, KB_UPPER_B, KB_UPPER_C, KB_LOWER,

@@ -35,6 +35,21 @@ fs.mkdirSync(dataDir, { recursive: true });
 // Initialize database
 initDB();
 
+// Templates reference exercises by name. A name with no matching row is
+// dropped when a session is built, leaving a slot the app shows but cannot
+// select — only discoverable mid-workout. Surface it at boot instead.
+try {
+  const { getDB } = require('./db/database');
+  const { missingExercises } = require('./db/workoutTemplates');
+  const missing = missingExercises(getDB());
+  if (missing.length) {
+    console.error(`[TEMPLATE] ${missing.length} exercise name(s) have no row in "exercises": ${missing.join(', ')}`);
+    console.error('[TEMPLATE] Sessions using these slots will drop them silently.');
+  }
+} catch (err) {
+  console.error(`[TEMPLATE] validation skipped: ${err.message}`);
+}
+
 app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
