@@ -2,68 +2,8 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import Sheet from '../components/Sheet';
+import { formatQuantity } from '../lib/formatQuantity';
 
-/* ── fraction display ──────────────────────────────────── */
-
-const FRACS = {
-  0.125: '\u215B', 0.25: '\u00BC', 0.333: '\u2153', 0.375: '\u215C',
-  0.5: '\u00BD', 0.625: '\u215D', 0.667: '\u2154', 0.75: '\u00BE', 0.875: '\u215E',
-};
-
-function toFraction(val) {
-  const whole = Math.floor(val);
-  const frac = val - whole;
-  let bestKey = null;
-  let bestDist = Infinity;
-  for (const k of Object.keys(FRACS)) {
-    const d = Math.abs(frac - Number(k));
-    if (d < bestDist) { bestDist = d; bestKey = k; }
-  }
-  if (bestDist > 0.06) {
-    return whole > 0 ? String(whole) : '0';
-  }
-  const fracChar = FRACS[bestKey];
-  return whole > 0 ? `${whole}${fracChar}` : fracChar;
-}
-
-/* ── formatQuantity ────────────────────────────────────── */
-
-function formatQuantity(amount, unit, ingredientName) {
-  if (!unit || !amount) return '';
-  const u = unit.toLowerCase();
-  const name = (ingredientName || '').toLowerCase();
-
-  if (u === 'pinch') return 'a pinch';
-
-  if (u === 'g') {
-    const rounded = Math.round(amount / 5) * 5;
-    return `${Math.max(5, rounded)}g`;
-  }
-
-  if (u === 'count') {
-    const isEgg = /\begg\b/.test(name) || /\begg white/.test(name);
-    const rounded = isEgg ? Math.round(amount) : Math.round(amount * 2) / 2;
-    const display = rounded % 1 === 0 ? String(rounded) : toFraction(rounded);
-    return display;
-  }
-
-  // tsp / tbsp / cup — round to nearest 1/8, then convert upward
-  let tsp = amount;
-  if (u === 'tbsp') tsp = amount * 3;
-  else if (u === 'cup') tsp = amount * 48;
-
-  tsp = Math.round(tsp * 8) / 8;
-
-  if (tsp >= 48) {
-    const cups = tsp / 48;
-    return `${toFraction(cups)} cup${cups > 1 ? 's' : ''}`;
-  }
-  if (tsp >= 3) {
-    const tbsp = tsp / 3;
-    return `${toFraction(tbsp)} tbsp`;
-  }
-  return `${toFraction(tsp)} tsp`;
-}
 
 /* ── timer helpers ─────────────────────────────────────── */
 
