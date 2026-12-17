@@ -175,7 +175,10 @@ function DayDetail({ data, date, onDataChanged }) {
   const [waistVal, setWaistVal] = useState('');
 
   // Delete confirmation
-  const [confirmDelete, setConfirmDelete] = useState(null); // 'weight'|'sleep'|'steps'|'waist'|null
+  const [confirmDelete, setConfirmDelete] = useState(null); // 'weight'|'sleep'|'steps'|'waist'|`exercise:<id>`|null
+  // Exercise logs are a list, not a single value, so edit state carries the row id.
+  const [exEditId, setExEditId] = useState(null);
+  const [exVal, setExVal] = useState('');
 
   // Outlier warning: { metric, value, prevValue, prevDate, saveFn }
   const [outlierWarning, setOutlierWarning] = useState(null);
@@ -282,6 +285,18 @@ function DayDetail({ data, date, onDataChanged }) {
     await api.deleteMeasurement(measurement.id);
     setConfirmDelete(null); onDataChanged?.();
   }
+  async function doDeleteExercise(id) {
+    await api.deleteExerciseLog(id);
+    setConfirmDelete(null); onDataChanged?.();
+  }
+  // Duration decides the points for the day, so a session cut short by anything
+  // other than Rohan stopping has to be correctable after the fact.
+  async function saveExerciseDuration(id) {
+    const mins = parseInt(exVal, 10);
+    if (!Number.isFinite(mins) || mins < 1 || mins > 600) return;
+    await api.updateExerciseLog(id, { duration_min: mins });
+    setExEditId(null); setExVal(''); onDataChanged?.();
+  }
 
   // ── Metric input row (shared by add and edit) ─────────────
   function metricInput(val, setVal, opts) {
@@ -377,8 +392,31 @@ function DayDetail({ data, date, onDataChanged }) {
       {exerciseLogs?.length > 0 && (
         <div className="bg-card rounded-card px-4 py-3">
           <p className="text-[11px] text-tx-3 mb-1">Exercise</p>
-          {exerciseLogs.map((e, i) => (
-            <p key={i} className="text-xs text-tx-2">{e.type} - {e.duration_min} min ({e.intensity})</p>
+          {exerciseLogs.map((e) => (
+            <div key={e.id} className="py-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-tx-2">
+                  {e.type} - <span className="font-num">{e.duration_min}</span> min ({e.intensity})
+                </p>
+                {exEditId !== e.id && confirmDelete !== `exercise:${e.id}` && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => { setExEditId(e.id); setExVal(String(e.duration_min)); }}
+                      className="text-[11px] text-points font-semibold press-scale">Edit</button>
+                    <button
+                      onClick={() => setConfirmDelete(`exercise:${e.id}`)}
+                      className="text-[11px] text-red-400/70 font-semibold press-scale">Delete</button>
+                  </div>
+                )}
+              </div>
+              {exEditId === e.id && metricInput(exVal, setExVal, {
+                step: 5, min: 1, max: 600, placeholder: 'min', width: 'w-20',
+                onSave: () => saveExerciseDuration(e.id),
+                onCancel: () => { setExEditId(null); setExVal(''); },
+              })}
+              {confirmDelete === `exercise:${e.id}` &&
+                deleteConfirmRow('this workout', () => doDeleteExercise(e.id))}
+            </div>
           ))}
         </div>
       )}

@@ -65,6 +65,7 @@ export const api = {
   // Exercise logs
   getExerciseLogs: (date) => req('GET', `/exercise-logs?${new URLSearchParams({ ...(date && { date }) })}`),
   logExercise: (entry) => req('POST', '/exercise-logs', entry),
+  updateExerciseLog: (id, patch) => req('PATCH', `/exercise-logs/${id}`, patch),
   deleteExerciseLog: (id) => req('DELETE', `/exercise-logs/${id}`),
 
   // Sleep logs
