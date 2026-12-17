@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { getDB } = require('../db/database');
 const { todayIST, daysAgoIST, getMondayIST, getDaysOfWeek } = require('../dateUtils');
-const { getNextWorkoutType, getWorkoutByType, ROTATION, SUCCESSOR_MAP, KB_ROTATION, KB_SUCCESSOR_MAP, KB_EXCLUDED_EXERCISES, KB_UPPER_C, BANNED_EQUIPMENT, EQUIPMENT_SUBSTITUTIONS } = require('../db/workoutTemplates');
+const { getNextWorkoutType, getWorkoutByType, ROTATION, SUCCESSOR_MAP, KB_ROTATION, KB_SUCCESSOR_MAP, KB_EXCLUDED_EXERCISES, KB_UPPER_C, BANNED_EQUIPMENT, EQUIPMENT_SUBSTITUTIONS, UPPER_C_POOLS } = require('../db/workoutTemplates');
 const { EQUIPMENT_CATALOG } = require('../db/equipmentData');
 
 // ─── Constants ───────────────────────────────────────────────
@@ -425,32 +425,6 @@ function applySubstitutions(exercises, substitutions) {
 }
 
 // ─── Upper C gap-fill ───────────────────────────────────────
-// Exercise pools per muscle group for dynamic Upper C.
-// Ordered by preference within each group.
-const UPPER_C_POOLS = {
-  chest:     [
-    { name: 'Pec Fly Machine (Pec Deck)', sets: 4, reps: '10-12' },
-    { name: 'Barbell Bench Press (Volume)', sets: 3, reps: '8-10' },
-    { name: 'Incline Dumbbell Press', sets: 3, reps: '8-10' },
-  ],
-  back:      [
-    { name: 'Assisted Pull-Up Machine', sets: 3, reps: '6-10' },
-    { name: 'Lat Pulldown', sets: 3, reps: '8-10' },
-    { name: 'Seated Cable Row', sets: 3, reps: '10-12' },
-  ],
-  shoulders: [
-    { name: 'Dumbbell Lateral Raise', sets: 3, reps: '12-15' },
-    { name: 'Reverse Pec Deck', sets: 3, reps: '12-15' },
-  ],
-  triceps:   [
-    { name: 'Overhead Cable Tricep Extension', sets: 3, reps: '10-12' },
-  ],
-  biceps:    [
-    { name: 'Cable Curl', sets: 3, reps: '10-12' },
-    { name: 'Preacher Curl (EZ Bar)', sets: 3, reps: '10-12' },
-  ],
-};
-
 // Weekly upper-body set targets for the 3-upper / 1-lower rotation.
 // Used by the Upper C gap-fill in BOTH normal and knee-block modes.
 const KB_WEEKLY_TARGETS = {
@@ -459,6 +433,22 @@ const KB_WEEKLY_TARGETS = {
 
 // Fatigue-cost ordering for slot display: heavier compounds first.
 const UPPER_C_SLOT_ORDER = ['chest', 'back', 'shoulders', 'triceps', 'biceps'];
+
+// Names the session AFTER `fromType` will ask for, read off the static
+// template its successor resolves to. Used to stop the gap-fill from choosing
+// an exercise that the very next session repeats.
+function nextSessionExerciseNames(db, fromType) {
+  const names = new Set();
+  try {
+    const kneeBlockActive = !!db.prepare('SELECT knee_block_active FROM goal WHERE id = 1').get()?.knee_block_active;
+    const nextType = getNextWorkoutType(fromType, kneeBlockActive);
+    const nextWorkout = getWorkoutByType(nextType, kneeBlockActive);
+    for (const ex of nextWorkout?.exercises || []) names.add(ex.name);
+  } catch {
+    // Best-effort only: a failure here must never block building the session.
+  }
+  return names;
+}
 
 // Build a dynamic Upper C template based on weekly volume gaps.
 // Returns { exercises, gap_reasons } where exercises is an array of 4 template entries
@@ -529,22 +519,46 @@ function buildGapUpperC(db, weekDays) {
     (a, b) => UPPER_C_SLOT_ORDER.indexOf(a.group) - UPPER_C_SLOT_ORDER.indexOf(b.group)
   );
 
+  // Exercises the NEXT session will already ask for. Upper C's successor is
+  // always Upper A, whose static template carries the overhead tricep extension
+  // and the lateral raise — so left to itself the gap-fill kept choosing exactly
+  // the two exercises Rohan would repeat the following day. Week-scoped novelty
+  // could not see this: the repeat is in the future, not the past.
+  const nextSessionNames = nextSessionExerciseNames(db, 'upper_c');
+
   for (let i = 0; i < slotOrdered.length; i++) {
     const { group, sets, target } = slotOrdered[i];
     const pool = UPPER_C_POOLS[group] || [];
 
-    // Prefer exercise not done this week
-    let pick = pool.find(p => !exercisesDoneThisWeek.has(p.name) && !usedNames.has(p.name));
-    if (!pick) {
-      // All done this week — pick least recently performed
-      const candidates = pool.filter(p => !usedNames.has(p.name));
-      candidates.sort((a, b) => (exerciseLastDone[a.name] || '').localeCompare(exerciseLastDone[b.name] || ''));
-      pick = candidates[0] || pool[0];
+    // Resolve against the exercises table FIRST. A pool name with no row used
+    // to fall through to `continue`, dropping the slot from the session while
+    // the client still drew it from the template with no id behind it — the
+    // same silent dead slot that "Reverse Pec Deck" caused in Upper B.
+    const candidates = [];
+    for (const p of pool) {
+      if (usedNames.has(p.name)) continue;
+      const row = db.prepare('SELECT id, name, primary_muscles, secondary_muscles, rest_seconds, equipment_type, required_equipment, load_type, load_entry, bar_included, bar_weight_kg FROM exercises WHERE name = ?').get(p.name);
+      if (!row) {
+        console.error(
+          `[UPPER_C POOL] "${p.name}" (${group}) has no row in exercises — dropped from the pool. ` +
+          'Fix the name in UPPER_C_POOLS or seed the exercise.');
+        continue;
+      }
+      candidates.push({ ...p, dbEx: row });
     }
-    if (!pick) continue;
+    if (candidates.length === 0) continue;
 
-    const dbEx = db.prepare('SELECT id, name, primary_muscles, secondary_muscles, rest_seconds, equipment_type, required_equipment, load_type, load_entry, bar_included, bar_weight_kg FROM exercises WHERE name = ?').get(pick.name);
-    if (!dbEx) continue;
+    // Rank: unseen this week beats repeated; not-in-tomorrow beats in-tomorrow;
+    // then least recently performed; then pool order.
+    candidates.sort((a, b) => {
+      const cost = (c) => (exercisesDoneThisWeek.has(c.name) ? 2 : 0) + (nextSessionNames.has(c.name) ? 1 : 0);
+      const d = cost(a) - cost(b);
+      if (d !== 0) return d;
+      return (exerciseLastDone[a.name] || '').localeCompare(exerciseLastDone[b.name] || '');
+    });
+
+    const pick = candidates[0];
+    const dbEx = pick.dbEx;
 
     const groupLabel = group.charAt(0).toUpperCase() + group.slice(1);
     const reason = `${groupLabel} — ${sets} of ${target} sets this week`;
@@ -1833,3 +1847,7 @@ router.get('/rotation', (req, res) => {
 })();
 
 module.exports = router;
+// Exposed for tests: the Upper C slot picker is the only place where a repeat
+// with the following session can be prevented, so it needs direct coverage.
+module.exports.buildGapUpperC = buildGapUpperC;
+module.exports.nextSessionExerciseNames = nextSessionExerciseNames;

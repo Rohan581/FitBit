@@ -173,6 +173,50 @@ const EQUIPMENT_SUBSTITUTIONS = {
   'Barbell Bench Press': ['Standing Cable Chest Press', 'Pec Fly Machine (Pec Deck)'],
 };
 
+// ─── Upper C gap-fill pools ─────────────────────────────────
+// Upper C is built dynamically from the week's volume gaps (see
+// buildGapUpperC in routes/training.js), so these names never appear in a
+// static template. They live here so referencedExerciseNames() — and the
+// boot-time missingExercises() check — can see them. They could not before,
+// which is how 'Reverse Pec Deck' sat in the shoulders pool unnoticed.
+// Exercise pools per muscle group for dynamic Upper C.
+// Ordered by preference within each group.
+const UPPER_C_POOLS = {
+  chest:     [
+    { name: 'Pec Fly Machine (Pec Deck)', sets: 4, reps: '10-12' },
+    { name: 'Barbell Bench Press (Volume)', sets: 3, reps: '8-10' },
+    { name: 'Incline Dumbbell Press', sets: 3, reps: '8-10' },
+  ],
+  back:      [
+    { name: 'Assisted Pull-Up Machine', sets: 3, reps: '6-10' },
+    { name: 'Lat Pulldown', sets: 3, reps: '8-10' },
+    { name: 'Seated Cable Row', sets: 3, reps: '10-12' },
+  ],
+  shoulders: [
+    { name: 'Dumbbell Lateral Raise', sets: 3, reps: '12-15' },
+    { name: 'Cable Lateral Raise', sets: 3, reps: '12-15' },
+    { name: 'Rear Delt Fly', sets: 3, reps: '12-15' },
+    { name: 'Face Pull', sets: 3, reps: '12-15' },
+  ],
+  // The overhead cable extension leads on the Maeo 2023 result (19.9% vs 13.5%
+  // triceps growth over the pushdown), but Upper A already runs it every
+  // rotation, so Upper C almost always falls through to the second entry. The
+  // pushdown sits there rather than the dumbbell overhead extension on purpose:
+  // the lengthened-position stimulus is already banked in Upper A, and the
+  // point of this slot is a movement that reads and feels different the day
+  // after. Reordering these two re-creates the repeat Rohan kept hitting.
+  triceps:   [
+    { name: 'Overhead Cable Tricep Extension', sets: 3, reps: '10-12' },
+    { name: 'Cable Tricep Pushdown', sets: 3, reps: '10-12' },
+    { name: 'Overhead Tricep Extension', sets: 3, reps: '10-12' },
+  ],
+  biceps:    [
+    { name: 'Cable Curl', sets: 3, reps: '10-12' },
+    { name: 'Preacher Curl (EZ Bar)', sets: 3, reps: '10-12' },
+    { name: 'Dumbbell Hammer Curl', sets: 3, reps: '10-12' },
+  ],
+};
+
 /**
  * Every exercise name the templates, bench swaps and equipment substitutions
  * can ask for.
@@ -186,6 +230,9 @@ function referencedExerciseNames() {
   for (const [from, options] of Object.entries(EQUIPMENT_SUBSTITUTIONS)) {
     names.add(from);
     for (const n of options) names.add(n);
+  }
+  for (const pool of Object.values(UPPER_C_POOLS)) {
+    for (const ex of pool) names.add(ex.name);
   }
   return [...names].sort();
 }
@@ -207,6 +254,7 @@ function missingExercises(db) {
 
 module.exports = {
   UPPER_A, LOWER_A, UPPER_B, LOWER_B,
+  UPPER_C_POOLS,
   referencedExerciseNames,
   missingExercises,
   ROTATION,
