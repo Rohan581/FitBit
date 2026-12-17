@@ -517,6 +517,39 @@ function initDB() {
   return db;
 }
 
+// Invalidate cached sessions after a template change — WITHOUT destroying work.
+//
+// Four migrations each ran a bare `DELETE FROM workout_sessions WHERE
+// completed = 0`. None was version-guarded (this file has no migration version
+// at all; every other step is guarded by checking whether a column exists, which
+// a data delete cannot be), so all four ran on EVERY boot. Any restart — a
+// deploy, a Railway container recycle — silently destroyed whatever workout was
+// open at that moment, along with its logged sets. Rohan lost an Upper A
+// mid-session to a deploy on 17 Dec and had hit it before.
+//
+// The intent was only ever to drop a STALE CACHE: a session materialised from
+// an older template that nobody has touched. A session carrying logged sets or
+// cardio is not a cache, it is work. Those are now left alone, which makes the
+// delete safe to run on every boot and removes the whole class of loss.
+function dropStaleEmptySessions(db, tag) {
+  try {
+    const doomed = db.prepare(`
+      SELECT s.id, s.date, s.workout_type FROM workout_sessions s
+      WHERE s.completed = 0
+        AND NOT EXISTS (SELECT 1 FROM workout_sets w WHERE w.session_id = s.id)
+        AND NOT EXISTS (SELECT 1 FROM workout_cardio c WHERE c.session_id = s.id)
+    `).all();
+    if (doomed.length === 0) return;
+    const del = db.prepare('DELETE FROM workout_sessions WHERE id = ?');
+    const delSlots = db.prepare('DELETE FROM session_exercises WHERE session_id = ?');
+    for (const d of doomed) { delSlots.run(d.id); del.run(d.id); }
+    console.log(`[${tag}] Dropped ${doomed.length} empty session(s) to re-materialise: ` +
+      doomed.map((d) => `${d.workout_type} ${d.date}`).join(', '));
+  } catch (e) {
+    console.error(`[${tag}] stale-session cleanup failed:`, e.message);
+  }
+}
+
 function runMigrations(db) {
   // Check if fiber_g column exists on foods table
   const foodCols = db.prepare("PRAGMA table_info(foods)").all().map(c => c.name);
@@ -807,8 +840,8 @@ function runMigrations(db) {
       .run(JSON.stringify(['Pec Deck']), oldPecDeck.id);
   }
 
-  // ── Migration: Invalidate any active (non-completed) session so next workout uses new templates
-  db.prepare("DELETE FROM workout_sessions WHERE completed = 0").run();
+  // Invalidate stale cached sessions; sessions with logged work are kept.
+  dropStaleEmptySessions(db, 'templates');
 
   // ── Migration: Backfill core_exercises_planned/completed for historical sessions
   const { getWorkoutByType: getWt } = require('./workoutTemplates');
@@ -1097,7 +1130,7 @@ function runMigrations(db) {
   }
 
   // ── v38: Invalidate cached active sessions → re-materialise from new templates
-  db.prepare("DELETE FROM workout_sessions WHERE completed = 0").run();
+  dropStaleEmptySessions(db, 'v38 migration');
 
   // ── v39: pending TDEE change columns on goal ──────────────
   const goalColsV39 = db.prepare("PRAGMA table_info(goal)").all().map(c => c.name);
@@ -1208,7 +1241,7 @@ function runMigrations(db) {
   }
 
   // ── v43: Invalidate cached active sessions → re-materialise from new templates
-  db.prepare("DELETE FROM workout_sessions WHERE completed = 0").run();
+  dropStaleEmptySessions(db, 'v43 migration');
 
   // ── v44: Clean up orphaned sessions ───────────────────────
   // Any session with completed = 0, no logged sets, and a completed session
@@ -1292,14 +1325,7 @@ function runMigrations(db) {
 
   // 3) Drop any incomplete session so the next one materialises from the new
   //    templates rather than serving a cached pre-v49 workout.
-  try {
-    const dropped = db.prepare('DELETE FROM workout_sessions WHERE completed = 0').run();
-    if (dropped.changes > 0) {
-      console.log(`[v49 migration] Dropped ${dropped.changes} incomplete session(s) to re-materialise`);
-    }
-  } catch (e) {
-    console.error('[v49 migration] session re-materialise failed:', e.message);
-  }
+  dropStaleEmptySessions(db, 'v49 migration');
 
   // ── v50: Apple Health imports ───────────────────────────────
   // Deliberately NOT workout_sessions. That table drives the lifting rotation —
@@ -1409,4 +1435,4 @@ function backfillFiberSugar(db) {
   tx();
 }
 
-module.exports = { getDB, initDB };
+module.exports = { getDB, initDB, dropStaleEmptySessions };

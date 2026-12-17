@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { getDB } = require('../db/database');
+const { getDB, dropStaleEmptySessions } = require('../db/database');
 const { todayIST, daysAgoIST, getMondayIST, getDaysOfWeek } = require('../dateUtils');
 const { getNextWorkoutType, getWorkoutByType, ROTATION, SUCCESSOR_MAP, KB_ROTATION, KB_SUCCESSOR_MAP, KB_EXCLUDED_EXERCISES, KB_UPPER_C, BANNED_EQUIPMENT, EQUIPMENT_SUBSTITUTIONS, UPPER_C_POOLS } = require('../db/workoutTemplates');
 const { EQUIPMENT_CATALOG } = require('../db/equipmentData');
@@ -1712,8 +1712,10 @@ router.post('/knee-block', (req, res) => {
     ).run();
   }
 
-  // Invalidate active (incomplete) sessions so next workout picks up new rotation
-  db.prepare('DELETE FROM workout_sessions WHERE completed = 0').run();
+  // Invalidate active (incomplete) sessions so next workout picks up the new
+  // rotation — but never one carrying logged sets. Toggling the knee block
+  // mid-session used to throw that session away with everything in it.
+  dropStaleEmptySessions(db, 'knee-block toggle');
 
   res.json({ ok: true, knee_block_active: !!active });
 });
