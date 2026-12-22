@@ -613,10 +613,28 @@ function resolveNextWorkout(db) {
   `).get();
   const goal = db.prepare('SELECT knee_block_active FROM goal WHERE id = 1').get();
   const kneeBlockActive = !!goal?.knee_block_active;
-  const lastType = lastCompleted?.workout_type || null;
-  const nextType = getNextWorkoutType(lastType, kneeBlockActive);
+
+  // The rotation restarts at Upper A every week.
+  //
+  // It used to run as one unbroken cycle, chaining off whatever was completed
+  // last whenever that was. With four workouts in the cycle and three or four
+  // sessions in a week, the start point drifted: some weeks opened on Upper B,
+  // some on Lower A, and which workouts a week contained depended on where the
+  // previous week happened to stop. Scoping the chain to the current week
+  // (Monday-Sunday, IST) makes every week open on Upper A and run forward from
+  // there. getNextWorkoutType already returns 'upper_a' for a null last type,
+  // so an empty week needs no special case.
+  const monday = getMondayIST(todayIST());
+  const lastThisWeek = db.prepare(`
+    SELECT workout_type FROM workout_sessions
+    WHERE completed = 1 AND date >= ? ORDER BY logged_at DESC LIMIT 1
+  `).get(monday);
+
+  const nextType = getNextWorkoutType(lastThisWeek?.workout_type || null, kneeBlockActive);
   return {
     workout: getWorkoutByType(nextType, kneeBlockActive),
+    // Still the true most recent session, whenever it was — this is only shown
+    // as "last workout", and blanking it on a Monday would read as a bug.
     lastCompleted: lastCompleted || null,
     kneeBlockActive,
   };
@@ -1851,5 +1869,6 @@ router.get('/rotation', (req, res) => {
 module.exports = router;
 // Exposed for tests: the Upper C slot picker is the only place where a repeat
 // with the following session can be prevented, so it needs direct coverage.
+module.exports.resolveNextWorkout = resolveNextWorkout;
 module.exports.buildGapUpperC = buildGapUpperC;
 module.exports.nextSessionExerciseNames = nextSessionExerciseNames;
