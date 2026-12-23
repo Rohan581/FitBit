@@ -62,7 +62,7 @@ test('within a week the rotation still runs forward normally', () => {
   assert.strictEqual(resolveNextWorkout(db).workout.type, 'upper_b');
 
   complete(db, dayOfWeek(2), 'upper_b');
-  assert.strictEqual(resolveNextWorkout(db).workout.type, 'upper_c');
+  assert.strictEqual(resolveNextWorkout(db).workout.type, 'lower_b');
 });
 
 test('a full cycle inside one week wraps back to Upper A', () => {
@@ -70,7 +70,7 @@ test('a full cycle inside one week wraps back to Upper A', () => {
   complete(db, MONDAY, 'upper_a');
   complete(db, dayOfWeek(1), 'lower_a');
   complete(db, dayOfWeek(2), 'upper_b');
-  complete(db, dayOfWeek(3), 'upper_c');
+  complete(db, dayOfWeek(3), 'lower_b');
   assert.strictEqual(resolveNextWorkout(db).workout.type, 'upper_a');
 });
 

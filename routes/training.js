@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { getDB, dropStaleEmptySessions } = require('../db/database');
 const { todayIST, daysAgoIST, getMondayIST, getDaysOfWeek } = require('../dateUtils');
-const { getNextWorkoutType, getWorkoutByType, ROTATION, SUCCESSOR_MAP, KB_ROTATION, KB_SUCCESSOR_MAP, KB_EXCLUDED_EXERCISES, KB_UPPER_C, BANNED_EQUIPMENT, EQUIPMENT_SUBSTITUTIONS, UPPER_C_POOLS } = require('../db/workoutTemplates');
+const { getNextWorkoutType, getWorkoutByType, ROTATION, SUCCESSOR_MAP, KB_ROTATION, KB_SUCCESSOR_MAP, KB_EXCLUDED_EXERCISES, KB_UPPER_C, BANNED_EQUIPMENT, EQUIPMENT_SUBSTITUTIONS, UPPER_C_POOLS, OPTIONAL_WORKOUTS } = require('../db/workoutTemplates');
 const { EQUIPMENT_CATALOG } = require('../db/equipmentData');
 
 // ─── Constants ───────────────────────────────────────────────
@@ -624,11 +624,25 @@ function resolveNextWorkout(db) {
   // (Monday-Sunday, IST) makes every week open on Upper A and run forward from
   // there. getNextWorkoutType already returns 'upper_a' for a null last type,
   // so an empty week needs no special case.
+  // Optional workouts (Upper C) are extras: they can be started on request but
+  // must not move the rotation along, or doing one mid-week would lose Rohan's
+  // place in the 2-upper/2-lower cycle.
+  //
+  // "Optional" is relative to the ACTIVE rotation, not absolute. The knee-block
+  // cycle still runs upper_c as its fourth day, and skipping it there would
+  // leave that rotation reading upper_b as the last session forever — serving
+  // upper_c again every time, with no way past it.
+  const activeRotation = new Set(
+    (kneeBlockActive ? KB_ROTATION : ROTATION).map((w) => w.type));
+  const skip = OPTIONAL_WORKOUTS.filter((t) => !activeRotation.has(t));
+
   const monday = getMondayIST(todayIST());
   const lastThisWeek = db.prepare(`
     SELECT workout_type FROM workout_sessions
-    WHERE completed = 1 AND date >= ? ORDER BY logged_at DESC LIMIT 1
-  `).get(monday);
+    WHERE completed = 1 AND date >= ?
+      ${skip.length ? `AND workout_type NOT IN (${skip.map(() => '?').join(',')})` : ''}
+    ORDER BY logged_at DESC LIMIT 1
+  `).get(monday, ...skip);
 
   const nextType = getNextWorkoutType(lastThisWeek?.workout_type || null, kneeBlockActive);
   return {
@@ -1137,7 +1151,14 @@ router.post('/refresh/snooze', (req, res) => {
 router.post('/sessions', (req, res) => {
   const db = getDB();
   const today = todayIST();
-  const { workout, kneeBlockActive } = resolveNextWorkout(db);
+  const { workout: nextWorkout, kneeBlockActive } = resolveNextWorkout(db);
+
+  // An optional workout (Upper C) can be asked for by name. Anything else is
+  // ignored so the body can never be used to skip around the rotation.
+  const requested = req.body?.workout_type;
+  const workout = (requested && OPTIONAL_WORKOUTS.includes(requested))
+    ? getWorkoutByType(requested, kneeBlockActive)
+    : nextWorkout;
 
   // Guard: return existing uncompleted session if one matches
   const existing = db.prepare(

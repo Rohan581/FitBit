@@ -64,7 +64,9 @@ const UPPER_B = {
   bench_swap_options: ['Standing Cable Chest Press', 'Pec Fly Machine (Pec Deck)'],
 };
 
-const LOWER_B = {
+// Named LOWER_B until 23 Dec 2026 while holding type 'upper_c' — the second
+// lower day never existed, and ROTATION's fourth entry was this upper day.
+const UPPER_C = {
   type: 'upper_c',
   label: 'Upper C',
   subtitle: 'Pec deck & pull-up',
@@ -77,19 +79,41 @@ const LOWER_B = {
   ],
 };
 
+const LOWER_B = {
+  type: 'lower_b',
+  label: 'Lower B',
+  subtitle: 'Leg press, curls & hip thrust',
+  exercises: [
+    { name: 'Leg Press', sets: 4, reps: '8-12', slot: 1, is_bonus: false, primary_muscle: 'quads' },
+    { name: 'Seated Leg Curl', sets: 3, reps: '10-12', slot: 2, is_bonus: false, primary_muscle: 'hamstrings' },
+    { name: 'Hip Thrust', sets: 3, reps: '10-12', slot: 3, is_bonus: false, primary_muscle: 'glutes' },
+    { name: 'Seated Calf Raise', sets: 4, reps: '10-15', slot: 4, is_bonus: false, primary_muscle: 'calves' },
+    { name: 'Single-Leg Leg Press', sets: 3, reps: '10-12', slot: 5, is_bonus: true, primary_muscle: 'quads' },
+  ],
+};
+
 const ROTATION = [UPPER_A, LOWER_A, UPPER_B, LOWER_B];
 
-// Deterministic successor map — the only source of truth for rotation order.
-const SUCCESSOR_MAP = {
+// Workouts that exist and can be started on request, but sit outside the
+// rotation and never move it along. Upper C is the gap-fill day: it builds
+// itself from the week's least-trained muscles, which only makes sense as an
+// extra session rather than a fixed slot.
+const OPTIONAL_WORKOUTS = ['upper_c'];
 
+// Deterministic successor map — the only source of truth for rotation order.
+// Two upper, two lower (23 Dec 2026). upper_c is deliberately absent: it is
+// optional, so getNextWorkoutType falls through to 'upper_a' for it, and
+// resolveNextWorkout ignores optional sessions when chaining.
+const SUCCESSOR_MAP = {
   upper_a: 'lower_a',
   lower_a: 'upper_b',
-  upper_b: 'upper_c',
-  upper_c: 'upper_a',
+  upper_b: 'lower_b',
+  lower_b: 'upper_a',
 };
 
 const TYPE_MAP = {};
 for (const w of ROTATION) TYPE_MAP[w.type] = w;
+TYPE_MAP[UPPER_C.type] = UPPER_C;
 
 // ─── Knee Block Templates ─────────────────────────────────
 // Active while knee_block_active = 1 in goal table.
@@ -101,7 +125,12 @@ for (const w of ROTATION) TYPE_MAP[w.type] = w;
 
 const KB_UPPER_A = { ...UPPER_A };
 const KB_UPPER_B = { ...UPPER_B };
-const KB_UPPER_C = { ...LOWER_B };
+// Spreads UPPER_C, not LOWER_B. Until 23 Dec 2026 the Upper C day lived in a
+// constant called LOWER_B, and this line copied it by that name. When LOWER_B
+// became a real lower-body day, this silently turned the knee-block Upper C
+// into a copy of it — type 'lower_b' — leaving KB_SUCCESSOR_MAP pointing at an
+// 'upper_c' that KB_TYPE_MAP no longer held.
+const KB_UPPER_C = { ...UPPER_C };
 
 const KB_LOWER = {
   type: 'lower_a',
@@ -231,6 +260,7 @@ function referencedExerciseNames() {
     names.add(from);
     for (const n of options) names.add(n);
   }
+  for (const ex of UPPER_C.exercises) names.add(ex.name);
   for (const pool of Object.values(UPPER_C_POOLS)) {
     for (const ex of pool) names.add(ex.name);
   }
@@ -253,8 +283,9 @@ function missingExercises(db) {
 }
 
 module.exports = {
-  UPPER_A, LOWER_A, UPPER_B, LOWER_B,
+  UPPER_A, LOWER_A, UPPER_B, LOWER_B, UPPER_C,
   UPPER_C_POOLS,
+  OPTIONAL_WORKOUTS,
   referencedExerciseNames,
   missingExercises,
   ROTATION,
