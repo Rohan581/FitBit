@@ -3997,6 +3997,198 @@
       ],
       "notes": "Panko rather than the cornflakes the original calls for. Macros are near identical (panko is slightly higher protein, slightly lower carb) but panko must be toasted in a pan before breading or it will not colour in an air fryer. Cornflakes come pre-toasted, which is the only reason that version works without this step.\n\nSauce is cut down from the original, which called for 20 g honey plus 30 g sweet chilli plus another 5 g smeared on every tender. That came to roughly 50 g of sugar across the batch \u2014 25 g a serving, half a day's limit, on a dish whose entire selling point is being lean. Halving the honey and dropping the per-tender smear takes it to 14 g a serving.\n\nSource macros claim 477 kcal and 50 g protein per 3 fillets. Honest figure for the original is about 507 / 46 / 62 / 8 \u2014 unusually close for an Instagram recipe. Their protein is ~10% optimistic because they costed 300 g of cooked chicken rather than 300 g raw, and the fat ignores the spray oil.\n\nChicken tenderloin can be swapped for breast cut into finger-width strips. Hung curd in place of 0% Greek yoghurt adds about 20 kcal and 2 g fat a serving.\n\nThe carbs are mostly coating and sauce, so this sits better on a training day than a rest day.",
       "pairs_with": ["kachumber-salad", "garlic-herb-wedges"]
+    },
+    {
+      "seed_key": "creamy-turkish-chicken",
+      "title": "Creamy Turkish Chicken",
+      "source": "new",
+      "servings": 3,
+      "cooked_yield_g": 750,
+      "total_time_min": 60,
+      "tags": [
+        "high-protein",
+        "chicken",
+        "meal",
+        "meal-prep"
+      ],
+      "per_serving": {
+        "calories": 400,
+        "protein_g": 43,
+        "carbs_g": 16,
+        "fat_g": 18,
+        "fiber_g": 2,
+        "sugar_g": 6
+      },
+      "ingredients": [
+        {
+          "amount": 500,
+          "unit": "g",
+          "name": "chicken thighs, boneless skinless, cubed",
+          "main_ingredient": true
+        },
+        {
+          "amount": 6,
+          "unit": "tbsp",
+          "name": "Greek yogurt (for the marinade)"
+        },
+        {
+          "amount": 2,
+          "unit": "tbsp",
+          "name": "tomato paste, or thick tomato puree"
+        },
+        {
+          "amount": 1,
+          "unit": "tbsp",
+          "name": "garlic paste"
+        },
+        {
+          "amount": 0.25,
+          "unit": "cup",
+          "name": "coriander stems, finely chopped"
+        },
+        {
+          "amount": 2,
+          "unit": "tsp",
+          "name": "chilli powder"
+        },
+        {
+          "amount": 1,
+          "unit": "tsp",
+          "name": "chilli flakes (for the marinade)"
+        },
+        {
+          "amount": 1,
+          "unit": "tsp",
+          "name": "oregano (for the marinade)"
+        },
+        {
+          "amount": 0.5,
+          "unit": "tsp",
+          "name": "black pepper (for the marinade)"
+        },
+        {
+          "amount": 1,
+          "unit": "tsp",
+          "name": "salt (for the marinade)"
+        },
+        {
+          "amount": 1,
+          "unit": "tbsp",
+          "name": "lemon juice"
+        },
+        {
+          "amount": 2,
+          "unit": "tsp",
+          "name": "olive oil"
+        },
+        {
+          "amount": 2,
+          "unit": "tsp",
+          "name": "butter (for the white sauce)"
+        },
+        {
+          "amount": 4,
+          "unit": "count",
+          "name": "garlic cloves, minced"
+        },
+        {
+          "amount": 1,
+          "unit": "count",
+          "name": "onion, small, finely chopped"
+        },
+        {
+          "amount": 2,
+          "unit": "count",
+          "name": "green chillies, finely chopped"
+        },
+        {
+          "amount": 1,
+          "unit": "tbsp",
+          "name": "atta or maida"
+        },
+        {
+          "amount": 1,
+          "unit": "cup",
+          "name": "skim or double-toned milk"
+        },
+        {
+          "amount": 0.5,
+          "unit": "tsp",
+          "name": "chilli flakes (for the white sauce)"
+        },
+        {
+          "amount": 0.5,
+          "unit": "tsp",
+          "name": "oregano (for the white sauce)"
+        },
+        {
+          "amount": 0.25,
+          "unit": "tsp",
+          "name": "black pepper (for the white sauce)"
+        },
+        {
+          "amount": 0.25,
+          "unit": "tsp",
+          "name": "salt (for the white sauce)"
+        },
+        {
+          "amount": 40,
+          "unit": "g",
+          "name": "mozzarella, grated"
+        },
+        {
+          "amount": 2,
+          "unit": "tbsp",
+          "name": "coriander leaves, to finish"
+        }
+      ],
+      "steps": [
+        {
+          "title": "Marinate",
+          "text": "Mix the cubed chicken with the Greek yogurt, tomato paste, garlic paste, coriander stems, chilli powder, chilli flakes, oregano, black pepper, salt, lemon juice and olive oil. Refrigerate at least 30 minutes; overnight is better. The yogurt does the tenderising, so do not skip it.",
+          "timer_seconds": 1800
+        },
+        {
+          "title": "Cook the chicken covered",
+          "text": "Tip the whole lot into a pan, cover, and cook on medium for 8-10 minutes. It will release a lot of liquid — that is the gravy, leave it alone.",
+          "timer_seconds": 540
+        },
+        {
+          "title": "Reduce",
+          "text": "Uncover and stir until the gravy thickens and clings to the chicken. Pull it off while there is still some sauce; it tightens further once the white sauce goes on."
+        },
+        {
+          "title": "Start the white sauce",
+          "text": "In a second pan, melt the butter on medium-low. Add the garlic, onion and green chillies and cook until soft and translucent, not browned.",
+          "timer_seconds": 240
+        },
+        {
+          "title": "Cook out the flour",
+          "text": "Stir in the atta and keep it moving for about a minute, until it smells nutty and turns slightly golden. Raw flour tastes like raw flour.",
+          "timer_seconds": 60
+        },
+        {
+          "title": "Build the sauce",
+          "text": "Pour the milk in slowly, whisking the whole time, until smooth and thick enough to coat a spoon. Adding it all at once is how you get lumps."
+        },
+        {
+          "title": "Season",
+          "text": "Season the sauce with the salt, black pepper, chilli flakes and oregano. Taste it now — this is the last chance before the cheese goes on."
+        },
+        {
+          "title": "Assemble",
+          "text": "Spoon the white sauce over the chicken in its pan. Scatter the mozzarella and coriander leaves over the top."
+        },
+        {
+          "title": "Melt and serve",
+          "text": "Cover and cook on low for 2-3 minutes, until the cheese has melted. Serve hot.",
+          "timer_seconds": 180
+        }
+      ],
+      "notes": "Adapted from aathirasethumadhavan on Instagram. Her stated 400 kcal / 43g protein per serving checks out — rebuilt from the ingredient list it comes to 399 kcal, 43g protein, 16g carbs, 18g fat. Worth saying because most posted macros do not survive that test.\n\nTwo substitutions from the original. The recipe calls for light butter, which is not reliably sold in India: 2 tsp of ordinary butter lands within 5 kcal of 1 tbsp of light. And use real skim or double-toned milk, not almond — the sauce thickens on the milk protein working with the flour roux, and almond milk stays thin no matter how long you cook it.\n\nThe thigh is the number that moves. This assumes lean skinless thigh at about 125 kcal per 100g; Indian broiler thighs often run nearer 145, which adds roughly 30 kcal a serving. Breast instead gives about 340 kcal and 46g protein, but it will go dry in a covered 10-minute cook — if you use it, cut the covered stage to 5 minutes.\n\n43g of protein in 400 kcal is a better ratio than almost anything you can order. Makes three servings, so it is a cook-once-eat-twice dish. Two servings is a full dinner at 800 kcal and 86g protein.",
+      "pairs_with": [
+        "kachumber-salad"
+      ]
     }
   ]
 }

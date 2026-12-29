@@ -38,6 +38,7 @@ const ICON_MAP = {
   'crispy-air-fried-tofu': '🍢',
   'rice-paper-chicken-bites': '🥟',
   'bang-bang-chicken-tenders': '🍗',
+  'creamy-turkish-chicken': '🍗',
 };
 
 function seedRecipes(db) {
