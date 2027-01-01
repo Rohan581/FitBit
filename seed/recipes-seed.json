@@ -4189,6 +4189,173 @@
       "pairs_with": [
         "kachumber-salad"
       ]
+    },
+    {
+      "seed_key": "air-fryer-chicken-karaage",
+      "title": "Air Fryer Chicken Karaage",
+      "source": "new",
+      "servings": 2,
+      "cooked_yield_g": 750,
+      "total_time_min": 60,
+      "tags": [
+        "high-protein",
+        "air-fryer",
+        "chicken",
+        "meal"
+      ],
+      "per_serving": {
+        "calories": 520,
+        "protein_g": 51,
+        "carbs_g": 32,
+        "fat_g": 20,
+        "fiber_g": 3,
+        "sugar_g": 3
+      },
+      "ingredients": [
+        {
+          "amount": 400,
+          "unit": "g",
+          "name": "chicken thighs, boneless skinless, in bite-size cubes",
+          "main_ingredient": true
+        },
+        {
+          "amount": 2,
+          "unit": "tbsp",
+          "name": "soy sauce"
+        },
+        {
+          "amount": 1,
+          "unit": "tbsp",
+          "name": "ginger, grated"
+        },
+        {
+          "amount": 1,
+          "unit": "tbsp",
+          "name": "garlic paste (for the marinade)"
+        },
+        {
+          "amount": 1,
+          "unit": "tsp",
+          "name": "toasted sesame oil"
+        },
+        {
+          "amount": 0.5,
+          "unit": "tsp",
+          "name": "black pepper (for the marinade)"
+        },
+        {
+          "amount": 1,
+          "unit": "count",
+          "name": "egg, beaten"
+        },
+        {
+          "amount": 4,
+          "unit": "tbsp",
+          "name": "potato starch, or cornflour"
+        },
+        {
+          "amount": 2,
+          "unit": "tbsp",
+          "name": "atta or maida"
+        },
+        {
+          "amount": 0.5,
+          "unit": "tsp",
+          "name": "salt (for the coating)"
+        },
+        {
+          "amount": 2,
+          "unit": "tsp",
+          "name": "oil, for spraying"
+        },
+        {
+          "amount": 6,
+          "unit": "tbsp",
+          "name": "Greek yogurt or Epigamia Turbo Natural"
+        },
+        {
+          "amount": 1,
+          "unit": "tsp",
+          "name": "mustard"
+        },
+        {
+          "amount": 1,
+          "unit": "tsp",
+          "name": "rice vinegar, or lemon juice"
+        },
+        {
+          "amount": 1,
+          "unit": "count",
+          "name": "garlic clove, grated (for the sauce)"
+        },
+        {
+          "amount": 0.25,
+          "unit": "tsp",
+          "name": "salt (for the sauce)"
+        },
+        {
+          "amount": 0.25,
+          "unit": "tsp",
+          "name": "black pepper (for the sauce)"
+        },
+        {
+          "amount": 150,
+          "unit": "g",
+          "name": "cabbage, finely shredded"
+        },
+        {
+          "amount": 1,
+          "unit": "count",
+          "name": "lemon, in wedges"
+        }
+      ],
+      "steps": [
+        {
+          "title": "Marinate",
+          "text": "Mix the chicken cubes with the soy sauce, ginger, garlic paste, sesame oil and black pepper. Refrigerate at least 30 minutes, up to overnight. Karaage is marinated, not brined — this is where all the flavour comes from, so do not cut it short.",
+          "timer_seconds": 1800
+        },
+        {
+          "title": "Add the egg",
+          "text": "Beat the egg into the marinated chicken just before coating. It is the glue that makes the starch stick to wet marinated meat; without it the coating slides off in the basket."
+        },
+        {
+          "title": "Coat",
+          "text": "Mix the potato starch, atta and salt in a wide bowl. Lift each piece out letting the excess drip, then press it into the starch. Shake off what does not cling. Potato starch is what gives karaage its light, craggy crust — plain flour alone goes dense and bready."
+        },
+        {
+          "title": "Rest the coating",
+          "text": "Leave the coated pieces on a rack for 5 minutes. The starch hydrates and grips instead of blowing off in the air fryer.",
+          "timer_seconds": 300
+        },
+        {
+          "title": "Shred the cabbage",
+          "text": "Shred the cabbage as finely as you can and keep it in cold water while the chicken cooks. This is not garnish — the raw cabbage and lemon are the traditional pairing and they cut the richness."
+        },
+        {
+          "title": "Make the sauce",
+          "text": "Stir the yogurt with the mustard, vinegar, grated garlic, salt and pepper. Taste and add more vinegar if it needs sharpening."
+        },
+        {
+          "title": "First cook",
+          "text": "Preheat to 200C for 3 minutes. Arrange in a single layer with gaps, spray lightly with oil, cook 10 minutes.",
+          "timer_seconds": 600
+        },
+        {
+          "title": "Shake and finish",
+          "text": "Shake the basket, spray again, and cook another 6-8 minutes until deep golden and 74C inside. Crowding is what makes air-fried chicken pale and soft — do two batches rather than one crowded one.",
+          "timer_seconds": 420
+        },
+        {
+          "title": "Plate",
+          "text": "Drain the cabbage and pile it on the plate. Top with the karaage, squeeze over a lemon wedge and serve the yogurt sauce on the side rather than poured over, so the crust stays crisp."
+        }
+      ],
+      "notes": "The sauce is the whole point of this version. The recipe this came from finishes karaage with a blended boiled-egg mayonnaise, which is about 80% oil by weight — air-frying to keep the oil out and then pouring three tablespoons back on top. Swapping it for seasoned Greek yogurt saves roughly 445 kcal across the batch for the same protein: 1038 kcal a batch instead of about 1480.\n\nServe the sauce on the side, not drizzled. Anything wet poured over an air-fried crust softens it within a minute.\n\nPotato starch (katakuriko) over flour is not fussiness: it fries lighter and shatters, which is the texture karaage is for. Cornflour is the usable substitute. Plain atta on its own gives a dense, bready coat.\n\nThigh rather than breast here. Karaage is small cubes cooked hot and fast, and breast goes dry and stringy at that size — the thigh fat is doing structural work, not just adding calories. With breast it comes to about 440 kcal and 54g protein a serving, if you want it anyway.\n\n51g of protein in 520 kcal is roughly double the protein-per-calorie of the original recipe.",
+      "pairs_with": [
+        "kimchi",
+        "kachumber-salad"
+      ]
     }
   ]
 }

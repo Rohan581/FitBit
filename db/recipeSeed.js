@@ -39,6 +39,7 @@ const ICON_MAP = {
   'rice-paper-chicken-bites': '🥟',
   'bang-bang-chicken-tenders': '🍗',
   'creamy-turkish-chicken': '🍗',
+  'air-fryer-chicken-karaage': '🍗',
 };
 
 function seedRecipes(db) {
