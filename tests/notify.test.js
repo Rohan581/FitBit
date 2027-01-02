@@ -136,6 +136,16 @@ test('old per-device switches carry over, and bad settings fall back', () => {
   const b = notify.saveSettings(db, { off: ['nope', 'gym'], quiet_from: '99:00', daily_limit: -4, large_amount: 'x' });
   assert.deepEqual(b, { ...notify.DEFAULTS, off: ['gym'] });
 });
+test('without env keys the server makes one pair, keeps it, and never exposes it', () => {
+  const k = notify.vapid(db);
+  assert.equal(Buffer.from(k.publicKey, 'base64url').length, 65);
+  delete require.cache[require.resolve('../lib/notify')];
+  assert.equal(require('../lib/notify').vapid(db).publicKey, k.publicKey);
+  const mcp = require('../lib/mcpTools');
+  const read = mcp.callTool(db, 'query', { sql: 'SELECT private_key FROM push_keys' });
+  assert.doesNotMatch(JSON.stringify(read), new RegExp(k.privateKey));
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'routes', 'export.js'), 'utf8'), /'push_keys'/);
+});
 test('money and goal alerts need the app password', async () => {
   only('large_payment'); tx({ amount: 6000 });
   delete process.env.APP_PASSWORD;

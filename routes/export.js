@@ -24,6 +24,7 @@ function toCsv(rows, columns) {
 // ─── Tables excluded from export ────────────────────────────
 // Internal/framework tables that are not user data.
 const EXCLUDED_TABLES = new Set([
+  'push_keys',             // the server's private push key
   'sqlite_sequence',       // SQLite internal auto-increment tracker
 ]);
 

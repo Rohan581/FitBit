@@ -264,6 +264,11 @@ function initDB() {
       push_id TEXT,
       UNIQUE(rule, ref)
     );
+    CREATE TABLE IF NOT EXISTS push_keys (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      public_key TEXT NOT NULL,
+      private_key TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS notification_settings (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       value TEXT NOT NULL

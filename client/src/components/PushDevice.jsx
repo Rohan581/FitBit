@@ -63,6 +63,7 @@ export default function PushDevice() {
   // iOS-safe: no awaits before requestPermission. VAPID key is pre-fetched.
   async function enableNotifications() {
     try {
+      setPushState(s => ({ ...s, error: null }));
       // 1. Request permission FIRST (must be synchronous from user gesture on iOS)
       const perm = await Notification.requestPermission();
       if (perm !== 'granted') {
@@ -74,7 +75,10 @@ export default function PushDevice() {
       await navigator.serviceWorker.ready;
       // 3. Use pre-fetched VAPID key
       const key = vapidKey || (await api.getVapidKey()).publicKey;
-      if (!key) return;
+      if (!key) throw new Error('The server has no push key. Restart the app and try again.');
+      // A sign-up made with an older key cannot be reused.
+      const old = await reg.pushManager.getSubscription();
+      if (old) await old.unsubscribe();
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(key),

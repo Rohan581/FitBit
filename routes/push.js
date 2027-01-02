@@ -6,7 +6,7 @@ const webpush = require('web-push');
 const { getDB } = require('../db/database');
 const notify = require('../lib/notify');
 
-router.get('/vapid-key', (req, res) => res.json({ publicKey: notify.publicKey }));
+router.get('/vapid-key', (req, res) => res.json({ publicKey: notify.pushReady() ? notify.vapid().publicKey : '' }));
 
 router.post('/subscribe', (req, res) => {
   const { subscription } = req.body || {};
@@ -27,14 +27,14 @@ router.post('/unsubscribe', (req, res) => {
 
 router.get('/status', (req, res) => {
   const sub = getDB().prepare('SELECT id FROM push_subscriptions WHERE endpoint = ?').get(req.query.endpoint || '');
-  res.json({ subscribed: !!sub, vapid_configured: notify.pushReady });
+  res.json({ subscribed: !!sub, vapid_configured: notify.pushReady() });
 });
 
 // Sends to one device, so the result says whether that device works.
 router.post('/test', async (req, res) => {
   const { endpoint } = req.body || {};
   if (!endpoint) return res.status(400).json({ error: 'Missing endpoint' });
-  if (!notify.pushReady) return res.status(500).json({ error: 'VAPID keys not configured on server' });
+  if (!notify.pushReady()) return res.status(500).json({ error: 'VAPID keys not configured on server' });
   const db = getDB();
   const sub = db.prepare('SELECT * FROM push_subscriptions WHERE endpoint = ?').get(endpoint);
   if (!sub) return res.status(404).json({ error: 'Subscription not found' });
@@ -50,7 +50,7 @@ router.post('/test', async (req, res) => {
   }
 });
 
-router.get('/scheduler-status', (req, res) => res.json({ last_run: notify.lastRun(), vapid_configured: notify.pushReady }));
+router.get('/scheduler-status', (req, res) => res.json({ last_run: notify.lastRun(), vapid_configured: notify.pushReady() }));
 
 notify.start();
 module.exports = router;
