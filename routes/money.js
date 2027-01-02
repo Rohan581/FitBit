@@ -145,6 +145,8 @@ router.post('/ingest', (req, res) => {
   setKV(db, 'last_ingest_at', new Date().toISOString());
   reclassifyAll(db);
   res.json(counts);
+  // New payments may be worth an alert right away.
+  if (counts.added) require('../lib/notify').tick();
 });
 
 function monthFigures(db, month, s) {
@@ -240,24 +242,29 @@ router.post('/review/:id/category', (req, res) => {
   res.json({ ok: true });
 });
 
-router.get('/recurring', (req, res) => {
-  const db = getDB();
-  const s = getSettings(db);
+// Charges that repeat. `automatic` ones come from a standing instruction, the rest are a pattern.
+function findSubscriptions(db, today) {
   const rows = db.prepare("SELECT payee, amount, date, bank, last4, channel FROM money_tx WHERE type IN ('spend','spend_fund') ORDER BY date").all();
   const by = new Map();
   for (const r of rows) { if (!by.has(r.payee)) by.set(r.payee, []); by.get(r.payee).push(r); }
   const subs = [];
-  const cutoff = addDays(todayIST(), -45);
+  const cutoff = addDays(today, -45);
   for (const [payee, list] of by) {
     const last = list[list.length - 1];
     const months = new Set(list.filter(r => Math.abs(r.amount - last.amount) <= last.amount * 0.15).map(r => r.date.slice(0, 7)));
     const isSI = list.some(r => r.channel === 'si');
     if ((isSI || months.size >= 2) && last.date >= cutoff) {
       const d = new Date(last.date + 'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1);
-      subs.push({ payee, amount: last.amount, bank: last.bank, last4: last.last4, last_date: last.date, next_date: d.toISOString().slice(0, 10) });
+      subs.push({ payee, amount: last.amount, bank: last.bank, last4: last.last4, last_date: last.date, automatic: isSI, next_date: d.toISOString().slice(0, 10) });
     }
   }
-  subs.sort((a, b) => b.amount - a.amount);
+  return subs.sort((a, b) => b.amount - a.amount);
+}
+
+router.get('/recurring', (req, res) => {
+  const db = getDB();
+  const s = getSettings(db);
+  const subs = findSubscriptions(db, todayIST());
   const rd = db.prepare("SELECT amount FROM money_tx WHERE type = 'saved' AND fund = 'emergency' ORDER BY date DESC LIMIT 1").get();
   res.json({
     subscriptions: subs, monthly_total: round(subs.reduce((a, r) => a + r.amount, 0)),
@@ -344,5 +351,6 @@ router.put('/settings', (req, res) => {
 
 module.exports = router;
 module.exports.reclassifyAll = reclassifyAll;
+Object.assign(module.exports, { findSubscriptions, COUNTED_SOURCES });
 module.exports.getSettings = getSettings;
 module.exports.monthFigures = monthFigures;

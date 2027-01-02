@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../api';
+import { useUnread } from '../lib/unread';
 
 const MODULES = [
   {
@@ -53,6 +54,7 @@ export default function Sidebar({ open, onClose }) {
   const location = useLocation();
   const [points, setPoints] = useState(null);
   const [authOn, setAuthOn] = useState(false);
+  const unread = useUnread();
 
   const isCook = location.pathname.startsWith('/cook');
   const isMoney = location.pathname.startsWith('/money');
@@ -129,6 +131,14 @@ export default function Sidebar({ open, onClose }) {
         {/* Settings */}
         <div className="px-4 pb-4">
           <button
+            onClick={() => { onClose(); navigate('/notifications'); }}
+            className="flex items-center gap-3 px-3.5 py-3 text-[14px] text-tx-2 press-scale w-full"
+          >
+            <BellIcon className="w-5 h-5" />
+            Notifications
+            {unread > 0 && <span className="ml-auto min-w-[22px] h-[22px] px-1.5 rounded-full bg-danger text-white text-[12px] font-semibold flex items-center justify-center">{unread > 99 ? '99+' : unread}</span>}
+          </button>
+          <button
             onClick={() => { onClose(); navigate('/settings'); }}
             className="flex items-center gap-3 px-3.5 py-3 text-[14px] text-tx-2 press-scale w-full"
           >
@@ -156,14 +166,25 @@ export default function Sidebar({ open, onClose }) {
   );
 }
 
+export function BellIcon({ className }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 9.5a6 6 0 1112 0c0 5.5 2 7 2 7H4s2-1.5 2-7z" /><path d="M10 20a2.2 2.2 0 004 0" />
+    </svg>
+  );
+}
+
 // Hamburger menu icon button for headers
-export function SidebarTrigger({ onClick }) {
+// The dot is for pages without their own bell.
+export function SidebarTrigger({ onClick, dot = true }) {
+  const unread = useUnread();
   return (
     <button
       onClick={onClick}
-      className="w-9 h-9 flex items-center justify-center rounded-[10px] press-scale -ml-1"
-      aria-label="Open sidebar"
+      className="relative w-9 h-9 flex items-center justify-center rounded-[10px] press-scale -ml-1"
+      aria-label={unread ? `Open menu, ${unread} unread notifications` : 'Open menu'}
     >
+      {dot && unread > 0 && <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-danger" style={{ boxShadow: '0 0 0 2px var(--bg)' }} />}
       <svg className="w-5 h-5 text-tx-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
       </svg>

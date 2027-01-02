@@ -7,6 +7,7 @@ import WeightSheet from '../components/WeightSheet';
 import MeasurementSheet from '../components/MeasurementSheet';
 import { Link, useNavigate } from 'react-router-dom';
 import { SidebarTrigger } from '../components/Sidebar';
+import Bell from '../components/Bell';
 
 function getGreeting() {
   const h = new Date().getHours();
@@ -55,8 +56,6 @@ export default function Dashboard({ onOpenSidebar }) {
 
   useEffect(() => {
     load();
-    // Trigger push check silently on dashboard load
-    api.checkPush().catch(() => {});
   }, [load]);
 
   if (loading) return <LoadingState />;
@@ -122,10 +121,10 @@ export default function Dashboard({ onOpenSidebar }) {
       )}
 
       {/* Header */}
-      <div className="flex items-start justify-between pt-5 pb-5 stagger-enter">
+      <div className="flex items-center justify-between pt-5 stagger-enter">
         <div>
           <div className="flex items-center gap-2">
-            {onOpenSidebar && <SidebarTrigger onClick={onOpenSidebar} />}
+            {onOpenSidebar && <SidebarTrigger onClick={onOpenSidebar} dot={false} />}
             <p className="text-xs text-tx-3">{formatTodayDate()}</p>
             <button
               onClick={async () => {
@@ -142,12 +141,12 @@ export default function Dashboard({ onOpenSidebar }) {
               {isRestDay ? 'Rest day ✓' : 'Rest day'}
             </button>
           </div>
-          <h1 className="text-[26px] font-bold text-tx mt-0.5">{getGreeting()}, Rohan</h1>
         </div>
+        <div className="flex items-center gap-1">
         {rolling_avg_weight && (
           <button
             onClick={() => navigate('/trends')}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-card rounded-full press-scale"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-card rounded-full press-scale whitespace-nowrap"
           >
             <span className="text-sm font-num text-tx-2">{rolling_avg_weight} kg</span>
             <svg className={`w-3.5 h-3.5 text-tx-3 ${weightTrendDown ? '' : 'rotate-180'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -155,7 +154,10 @@ export default function Dashboard({ onOpenSidebar }) {
             </svg>
           </button>
         )}
+          <Bell />
+        </div>
       </div>
+      <h1 className="text-[26px] font-bold text-tx pb-5 stagger-enter">{getGreeting()}, Rohan</h1>
 
       {/* Points ring hero card */}
       <div className="bg-card rounded-card p-5 mb-3 stagger-enter">

@@ -112,18 +112,5 @@ router.put('/', (req, res) => {
   res.json({ rev: row(db).rev });
 });
 
-// Week id like '2027-1' when a check-in is due now (Sunday from 19:00 IST), else null.
-function checkinDue(db, now = new Date()) {
-  const ist = new Date(now.getTime() + 330 * 60000);
-  if (ist.getUTCDay() !== 0 || ist.getUTCHours() < 19) return null;
-  const r = row(db);
-  if (!r) return null;
-  const plan = JSON.parse(r.plan);
-  const d = ist.toISOString().slice(0, 10);
-  if (Number(d.slice(0, 4)) !== plan.year) return null;
-  const week = Math.min(52, Math.floor((ts(d) - ts(`${plan.year}-01-01`)) / DAY / 7) + 1);
-  return plan.checkins.some(c => c.week === week) ? null : `${plan.year}-${week}`;
-}
-
 module.exports = router;
-Object.assign(module.exports, { checkinDue, problem, autoSeries, weekly });
+Object.assign(module.exports, { problem, autoSeries, weekly });

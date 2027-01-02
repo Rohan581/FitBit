@@ -72,6 +72,7 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   if (!event.data) return;
   const data = event.data.json();
+  if (typeof data.badge === 'number' && self.navigator.setAppBadge) self.navigator.setAppBadge(data.badge).catch(() => {});
   event.waitUntil(
     self.registration.showNotification(data.title || 'Earned', {
       body: data.body || '',

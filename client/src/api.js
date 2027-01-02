@@ -177,12 +177,18 @@ export const api = {
   updateWishlistItem: (id, data) => req('PUT', `/bank/wishlist/${id}`, data),
   deleteWishlistItem: (id) => req('DELETE', `/bank/wishlist/${id}`),
 
-  // Push notifications
+  // Notifications
+  getNotifications: () => req('GET', '/notifications'),
+  getUnread: () => req('GET', '/notifications/unread'),
+  markRead: (body) => req('POST', '/notifications/read', body),
+  getNotificationSettings: () => req('GET', '/notifications/settings'),
+  saveNotificationSettings: (s) => req('PUT', '/notifications/settings', s),
+
+  // Push devices
   getVapidKey: () => req('GET', '/push/vapid-key'),
   subscribePush: (data) => req('POST', '/push/subscribe', data),
   unsubscribePush: (data) => req('POST', '/push/unsubscribe', data),
   getPushStatus: (endpoint) => req('GET', `/push/status?${new URLSearchParams({ endpoint })}`),
-  checkPush: () => req('POST', '/push/check'),
   testPush: (endpoint) => req('POST', '/push/test', { endpoint }),
   getSchedulerStatus: () => req('GET', '/push/scheduler-status'),
 

@@ -4,7 +4,7 @@ const path = require('path');
 const fs = require('fs');
 
 const DB = path.join(__dirname, '..', 'data', 'test-year.db');
-let y, db, year, push;
+let y, db, year;
 const wipe = () => ['', '-wal', '-shm'].forEach(s => { try { fs.unlinkSync(DB + s); } catch {} });
 before(async () => {
   wipe();
@@ -15,7 +15,6 @@ before(async () => {
   y = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
   const d = require('../db/database'); d.initDB(); db = d.getDB();
   year = require('../routes/year');
-  push = require('../routes/push');
 });
 after(() => { db.close(); wipe(); setImmediate(() => process.exit()); });
 
@@ -90,16 +89,4 @@ test('a broken plan is refused with a reason', () => {
   assert.match(year.problem(plan([goal([line({ target: 'x' })])])), /incomplete/);
   assert.match(year.problem(plan([goal([line({ by: '2026-01-01' })])])), /must end after/);
   assert.match(year.problem(plan([goal([], [{ id: 'a', text: 't', due: 'soon' }])])), /needs a date/);
-});
-test('the Sunday reminder is due from 7 pm IST, once, and only without a check-in', async () => {
-  const sunday = new Date('2027-01-03T13:30:00Z'); // 19:00 IST
-  assert.equal(year.checkinDue(db, sunday), null, 'no plan yet');
-  db.prepare('INSERT INTO year_plan (id, plan) VALUES (1, ?)').run(JSON.stringify(plan()));
-  assert.equal(year.checkinDue(db, new Date('2027-01-03T13:29:00Z')), null);
-  assert.equal(year.checkinDue(db, new Date('2027-01-04T13:30:00Z')), null);
-  assert.equal(year.checkinDue(db, sunday), '2027-1');
-  assert.equal(await push.sendGoalCheckin(db, sunday), true);
-  assert.equal(await push.sendGoalCheckin(db, sunday), false);
-  db.prepare('UPDATE year_plan SET plan = ?').run(JSON.stringify(plan([], { checkins: [{ week: 1 }] })));
-  assert.equal(year.checkinDue(db, sunday), null);
 });

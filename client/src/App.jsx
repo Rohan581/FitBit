@@ -1,5 +1,5 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import BottomNav from './components/BottomNav';
 import CookNav from './components/CookNav';
 import Sidebar from './components/Sidebar';
@@ -19,6 +19,8 @@ import Login from './pages/Login';
 import { MoneyMonth, MoneyActivity, MoneyReview, MoneyRecurring, MoneySavings, MoneySettings } from './pages/Money';
 import GoalsNav from './components/GoalsNav';
 import { GoalsWeek, GoalsList, GoalDetail, GoalsCalendar, GoalsWhatIf } from './pages/Goals';
+import { Notifications, NotificationSettings } from './pages/Notifications';
+import { keepDevice, refreshUnread, setUnread } from './lib/unread';
 import { api } from './api';
 import { initThemeListener } from './theme';
 
@@ -61,6 +63,26 @@ function AppShell() {
 
   const isGoals = location.pathname.startsWith('/goals');
 
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    keepDevice();
+    const onVisible = () => { if (document.visibilityState === 'visible') refreshUnread(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
+  useEffect(() => { refreshUnread(); }, [location.pathname]);
+
+  // A tapped push carries ?n=<id>: mark it read, then drop it from the address.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const id = params.get('n');
+    if (!id) return;
+    params.delete('n');
+    api.markRead({ ids: [Number(id)] }).then(r => setUnread(r.unread)).catch(() => {});
+    navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
+  }, [location.search]); // eslint-disable-line
+
   const openSidebar = () => setSidebarOpen(true);
 
   return (
@@ -94,6 +116,9 @@ function AppShell() {
             <Route path="/money/recurring" element={<MoneyRecurring />} />
             <Route path="/money/savings" element={<MoneySavings />} />
             <Route path="/money/settings" element={<MoneySettings />} />
+
+            <Route path="/notifications" element={<Notifications />} />
+            <Route path="/notifications/settings" element={<NotificationSettings />} />
 
             {/* Goals routes */}
             <Route path="/goals" element={<GoalsWeek onOpenSidebar={openSidebar} />} />

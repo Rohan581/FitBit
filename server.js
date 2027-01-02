@@ -103,6 +103,7 @@ useRoute('/api/dashboard', './routes/dashboard');
 useRoute('/api/training', './routes/training');
 useRoute('/api/rest-days', './routes/restDays');
 useRoute('/api/push', './routes/push');
+useRoute('/api/notifications', './routes/notifications');
 useRoute('/api/bank', './routes/bank');
 useRoute('/api/export', './routes/export');
 useRoute('/api/recipes', './routes/recipes');

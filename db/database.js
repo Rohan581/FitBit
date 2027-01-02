@@ -249,6 +249,27 @@ function initDB() {
     db.exec(`ALTER TABLE push_subscriptions ADD COLUMN goal_checkin INTEGER DEFAULT 1`);
   }
 
+  // ── Notifications: one row per alert. (rule, ref) keeps an occasion from repeating.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      rule TEXT NOT NULL,
+      ref TEXT NOT NULL,
+      area TEXT NOT NULL,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      url TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      read_at TEXT,
+      push_id TEXT,
+      UNIQUE(rule, ref)
+    );
+    CREATE TABLE IF NOT EXISTS notification_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      value TEXT NOT NULL
+    );
+  `);
+
   // ── Goals module: one JSON document per install. The plan itself is personal and
   // lives only here, never in the repo.
   db.exec(`
