@@ -344,3 +344,5 @@ router.put('/settings', (req, res) => {
 
 module.exports = router;
 module.exports.reclassifyAll = reclassifyAll;
+module.exports.getSettings = getSettings;
+module.exports.monthFigures = monthFigures;

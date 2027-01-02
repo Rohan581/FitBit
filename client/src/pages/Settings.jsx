@@ -800,7 +800,7 @@ function NotificationsSection() {
   const [pushState, setPushState] = useState({
     supported: false, subscribed: false, permissionDenied: false,
     measurement_reminder: false, stale_workout: false,
-    food_reminder: false, food_reminder_time: '21:00',
+    food_reminder: false, food_reminder_time: '21:00', goal_checkin: true,
     vapid_configured: false, loading: true, error: null,
   });
   const [testResult, setTestResult] = useState(null);
@@ -845,6 +845,7 @@ function NotificationsSection() {
             stale_workout: status.stale_workout,
             food_reminder: status.food_reminder,
             food_reminder_time: status.food_reminder_time || '21:00',
+            goal_checkin: status.goal_checkin,
             vapid_configured: status.vapid_configured,
             loading: false, error: null,
           });
@@ -881,12 +882,12 @@ function NotificationsSection() {
       await api.subscribePush({
         subscription: sub.toJSON(),
         measurement_reminder: true, stale_workout: true,
-        food_reminder: false, food_reminder_time: '21:00',
+        food_reminder: false, food_reminder_time: '21:00', goal_checkin: true,
       });
       setPushState(s => ({
         ...s, subscribed: true, permissionDenied: false,
         measurement_reminder: true, stale_workout: true,
-        food_reminder: false, food_reminder_time: '21:00',
+        food_reminder: false, food_reminder_time: '21:00', goal_checkin: true,
       }));
     } catch (e) {
       if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
@@ -910,6 +911,7 @@ function NotificationsSection() {
           stale_workout: next.stale_workout,
           food_reminder: next.food_reminder,
           food_reminder_time: next.food_reminder_time,
+          goal_checkin: next.goal_checkin,
         });
       }
     } catch { /* silent */ }
@@ -1057,6 +1059,9 @@ function NotificationsSection() {
             </div>
           )}
           <p className="text-xs text-tx-3 -mt-1">Once per day if no food logged. Off by default.</p>
+
+          <ToggleRow label="Sunday goals check-in" checked={pushState.goal_checkin} onChange={v => updatePrefs({ goal_checkin: v })} />
+          <p className="text-xs text-tx-3 -mt-1">Sundays at 7 pm, if you haven&rsquo;t checked in that week.</p>
 
           <div className="flex items-center gap-2 mt-1">
             <button

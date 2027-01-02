@@ -20,27 +20,29 @@ router.get('/vapid-key', (req, res) => {
 // POST /api/push/subscribe
 router.post('/subscribe', (req, res) => {
   const db = getDB();
-  const { subscription, measurement_reminder, stale_workout, food_reminder, food_reminder_time } = req.body;
+  const { subscription, measurement_reminder, stale_workout, food_reminder, food_reminder_time, goal_checkin } = req.body;
   if (!subscription || !subscription.endpoint) {
     return res.status(400).json({ error: 'Missing subscription' });
   }
 
   db.prepare(`
-    INSERT INTO push_subscriptions (endpoint, keys_json, measurement_reminder, stale_workout, food_reminder, food_reminder_time)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO push_subscriptions (endpoint, keys_json, measurement_reminder, stale_workout, food_reminder, food_reminder_time, goal_checkin)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(endpoint) DO UPDATE SET
       keys_json = excluded.keys_json,
       measurement_reminder = excluded.measurement_reminder,
       stale_workout = excluded.stale_workout,
       food_reminder = excluded.food_reminder,
-      food_reminder_time = excluded.food_reminder_time
+      food_reminder_time = excluded.food_reminder_time,
+      goal_checkin = excluded.goal_checkin
   `).run(
     subscription.endpoint,
     JSON.stringify(subscription),
     measurement_reminder ? 1 : 0,
     stale_workout ? 1 : 0,
     food_reminder ? 1 : 0,
-    food_reminder_time || '21:00'
+    food_reminder_time || '21:00',
+    goal_checkin === false ? 0 : 1
   );
 
   res.json({ ok: true });
@@ -60,13 +62,14 @@ router.post('/unsubscribe', (req, res) => {
 router.get('/status', (req, res) => {
   const db = getDB();
   const endpoint = req.query.endpoint || '';
-  const sub = db.prepare('SELECT measurement_reminder, stale_workout, food_reminder, food_reminder_time FROM push_subscriptions WHERE endpoint = ?').get(endpoint);
+  const sub = db.prepare('SELECT measurement_reminder, stale_workout, food_reminder, food_reminder_time, goal_checkin FROM push_subscriptions WHERE endpoint = ?').get(endpoint);
   res.json({
     subscribed: !!sub,
     measurement_reminder: !!sub?.measurement_reminder,
     stale_workout: !!sub?.stale_workout,
     food_reminder: !!sub?.food_reminder,
     food_reminder_time: sub?.food_reminder_time || '21:00',
+    goal_checkin: !!sub?.goal_checkin,
     vapid_configured: !!(VAPID_PUBLIC && VAPID_PRIVATE),
   });
 });
@@ -203,6 +206,22 @@ router.post('/check', async (req, res) => {
   res.json({ ok: true });
 });
 
+// Sunday evening nudge for the Goals check-in. Sent once per plan week, and only
+// while that week has no check-in yet.
+async function sendGoalCheckin(db, now = new Date()) {
+  const { checkinDue } = require('./year');
+  const week = checkinDue(db, now);
+  if (!week) return false;
+  if (db.prepare("SELECT id FROM push_log WHERE type = 'goal_checkin' AND ref_id = ?").get(week)) return false;
+  await sendToSubscribers('goal_checkin', {
+    title: 'Sunday check-in',
+    body: 'Five minutes: see what slipped and pick three things for next week.',
+    url: '/goals?checkin=1',
+  });
+  db.prepare("INSERT INTO push_log (type, sent_at, ref_id) VALUES ('goal_checkin', ?, ?)").run(todayIST(), week);
+  return true;
+}
+
 // GET /api/push/scheduler-status — last scheduler run timestamp
 let _lastSchedulerRun = null;
 router.get('/scheduler-status', (req, res) => {
@@ -254,6 +273,8 @@ function startScheduler() {
         }
       }
 
+      await sendGoalCheckin(db);
+
       // Food reminder
       const nowIST = new Date(Date.now() + 330 * 60000);
       const currentHourMin = `${String(nowIST.getUTCHours()).padStart(2, '0')}:${String(nowIST.getUTCMinutes()).padStart(2, '0')}`;
@@ -291,3 +312,4 @@ function startScheduler() {
 startScheduler();
 
 module.exports = router;
+module.exports.sendGoalCheckin = sendGoalCheckin;

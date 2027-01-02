@@ -33,6 +33,10 @@ export const api = {
   moneySettings: () => req('GET', '/money/settings'),
   saveMoneySettings: (s) => req('PUT', '/money/settings', s),
 
+  // Goals
+  getYear: () => req('GET', '/year'),
+  saveYear: (plan, rev) => req('PUT', '/year', { plan, rev }),
+
   // Dashboard
   getDashboard: () => req('GET', '/dashboard'),
 

@@ -32,6 +32,9 @@ export default {
         'money-soft': 'var(--money-soft)',
         'money-dim': 'var(--money-dim)',
         'money-ink': 'var(--money-ink)',
+        goals: 'var(--goals)',
+        'goals-dim': 'var(--goals-dim)',
+        'goals-ink': 'var(--goals-ink)',
         'on-accent': 'var(--on-accent)',
       },
       fontFamily: {

@@ -24,12 +24,20 @@ const MODULES = [
     icon: '💳',
     path: '/money',
   },
+  {
+    key: 'goals',
+    name: 'Goals',
+    subtitle: 'Your year, one week at a time',
+    icon: '🎯',
+    path: '/goals',
+  },
 ];
 
 const MODULE_STYLE = {
   fitness: { border: 'var(--points)', bg: 'var(--accent-surface)' },
   cook: { border: 'var(--cook)', bg: 'var(--cook-dim)' },
   money: { border: 'var(--money)', bg: 'var(--money-dim)' },
+  goals: { border: 'var(--goals)', bg: 'var(--goals-dim)' },
 };
 
 function getWeekStart() {
@@ -48,7 +56,7 @@ export default function Sidebar({ open, onClose }) {
 
   const isCook = location.pathname.startsWith('/cook');
   const isMoney = location.pathname.startsWith('/money');
-  const activeModule = isCook ? 'cook' : isMoney ? 'money' : 'fitness';
+  const activeModule = isCook ? 'cook' : isMoney ? 'money' : location.pathname.startsWith('/goals') ? 'goals' : 'fitness';
 
   useEffect(() => {
     if (open) {

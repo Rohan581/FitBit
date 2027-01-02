@@ -17,6 +17,8 @@ import CookCooked from './pages/CookCooked';
 import MoneyNav from './components/MoneyNav';
 import Login from './pages/Login';
 import { MoneyMonth, MoneyActivity, MoneyReview, MoneyRecurring, MoneySavings, MoneySettings } from './pages/Money';
+import GoalsNav from './components/GoalsNav';
+import { GoalsWeek, GoalsList, GoalDetail, GoalsCalendar, GoalsWhatIf } from './pages/Goals';
 import { api } from './api';
 import { initThemeListener } from './theme';
 
@@ -57,6 +59,8 @@ function AppShell() {
   const isCook = location.pathname.startsWith('/cook');
   const isMoney = location.pathname.startsWith('/money');
 
+  const isGoals = location.pathname.startsWith('/goals');
+
   const openSidebar = () => setSidebarOpen(true);
 
   return (
@@ -91,10 +95,17 @@ function AppShell() {
             <Route path="/money/savings" element={<MoneySavings />} />
             <Route path="/money/settings" element={<MoneySettings />} />
 
+            {/* Goals routes */}
+            <Route path="/goals" element={<GoalsWeek onOpenSidebar={openSidebar} />} />
+            <Route path="/goals/all" element={<GoalsList />} />
+            <Route path="/goals/all/:id" element={<GoalDetail />} />
+            <Route path="/goals/calendar" element={<GoalsCalendar />} />
+            <Route path="/goals/what-if" element={<GoalsWhatIf />} />
+
             <Route path="*" element={<DefaultRedirect />} />
           </Routes>
         </div>
-        {isCook ? <CookNav /> : isMoney ? <MoneyNav /> : <BottomNav />}
+        {isCook ? <CookNav /> : isMoney ? <MoneyNav /> : isGoals ? <GoalsNav /> : <BottomNav />}
       </div>
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
     </>
@@ -103,7 +114,7 @@ function AppShell() {
 
 function DefaultRedirect() {
   const lastModule = localStorage.getItem('earned_module');
-  return <Navigate to={lastModule === 'cook' ? '/cook/recipes' : lastModule === 'money' ? '/money' : '/'} replace />;
+  return <Navigate to={lastModule === 'cook' ? '/cook/recipes' : lastModule === 'money' ? '/money' : lastModule === 'goals' ? '/goals' : '/'} replace />;
 }
 
 export default function App() {

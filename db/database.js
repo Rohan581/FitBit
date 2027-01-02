@@ -245,6 +245,21 @@ function initDB() {
     db.exec(`ALTER TABLE push_subscriptions ADD COLUMN food_reminder_time TEXT DEFAULT '21:00'`);
   }
 
+  if (pushCols.length > 0 && !pushCols.includes('goal_checkin')) {
+    db.exec(`ALTER TABLE push_subscriptions ADD COLUMN goal_checkin INTEGER DEFAULT 1`);
+  }
+
+  // ── Goals module: one JSON document per install. The plan itself is personal and
+  // lives only here, never in the repo.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS year_plan (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      plan TEXT NOT NULL,
+      rev INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
   // ── Finance module tables ──────────────────────────────────
   db.exec(`
     CREATE TABLE IF NOT EXISTS fin_categories (

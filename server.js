@@ -108,6 +108,7 @@ useRoute('/api/export', './routes/export');
 useRoute('/api/recipes', './routes/recipes');
 useRoute('/api/steps', './routes/steps');
 useRoute('/api/money', './routes/money');
+useRoute('/api/year', './routes/year');
 
 // Serve React app in production
 if (process.env.NODE_ENV === 'production') {

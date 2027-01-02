@@ -98,6 +98,9 @@ function requireAuth(req, res, next) {
     if (req.path.startsWith('/api/money')) {
       return res.status(503).json({ error: 'Set APP_PASSWORD on the server to use Money.' });
     }
+    if (req.path.startsWith('/api/year')) {
+      return res.status(503).json({ error: 'Set APP_PASSWORD on the server to use Goals.' });
+    }
     return next();
   }
   if (isAuthed(req)) return next();
